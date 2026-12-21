@@ -249,12 +249,12 @@ table{border-collapse:collapse;width:100%;font-size:13px;text-align:right}td,th{
 
 /* Timed guard is attached to the command cluster, leaving the weapon visible. */
 #qte{z-index:10;pointer-events:none;color:#ffe096;background:radial-gradient(ellipse at 52% 50%,transparent 38%,#070c1b42 75%,#16102088);font-size:var(--hud)}
-#qte.live{background:radial-gradient(ellipse at center,transparent 60%,#f899292a)}
+#qte.committed,#qte.late{background:none}
 #qte.nope{background:radial-gradient(ellipse at center,transparent 52%,#901e132d);color:#ffad92}
 #warning{position:absolute;top:3.1%;left:46%;transform:translateX(-50%);padding:.58em 2.9em;white-space:nowrap;text-align:center;color:#f8f3e2;font-size:1.03em;font-weight:750;line-height:1.3;background:linear-gradient(90deg,transparent,#07101acf 18%,#07101adf 82%,transparent);text-shadow:0 1px 5px #070c1b}
-#qte.nope #warning,#qte.missed #timingHelp,#qte.late #timingHelp{color:#ffb39c}#qte.live #warning,#qte.ok #warning{color:#ffda81}#qte.dodged #warning{color:#a0edff}
+#qte.nope #warning{color:#ffb39c}#qte.ok #warning{color:#ffda81}#qte.dodged #warning{color:#a0edff}
 #qte.ok #warning,#qte.dodged #warning{top:12%;left:50%;font-size:1.32em;letter-spacing:.02em;font-style:italic}
-#defensePad{position:absolute;right:4.3%;bottom:6.2%;display:flex;gap:1.5cqw;align-items:flex-end}
+#defensePad{position:absolute;right:4.3%;bottom:6.2%;display:flex;gap:max(12px,1.65cqw);align-items:flex-end}
 #defensePad button{pointer-events:auto;position:relative;display:flex;flex-direction:column;justify-content:center;gap:.05em;border-radius:50%;aspect-ratio:1;border:2px solid #9eabba;outline:1px solid #c6e7f75e;outline-offset:3px;background:radial-gradient(ellipse at 40% 15%,#374356,#09121fea 78%);box-shadow:0 5px 16px #02050e8c,inset 0 1px 14px #d4e7ff3b;color:#f5f8fa;font-size:var(--hud);line-height:1.21;text-shadow:0 2px 5px #000c;user-select:none;touch-action:none}
 #defensePad #parry{width:clamp(64px,min(10.7cqw,19cqh),156px);border-color:#f3c477;outline-color:#ddb57580;color:#ffdf9d;background:radial-gradient(ellipse at 42% 18%,#645436,#1a1b23ee 78%)}
 #defensePad #dodge{width:clamp(54px,min(8.25cqw,15.8cqh),122px);margin-bottom:9.8cqh}
@@ -263,23 +263,22 @@ table{border-collapse:collapse;width:100%;font-size:13px;text-align:right}td,th{
 #defensePad .relief{position:absolute;top:-7%;left:-7%;width:40%;aspect-ratio:1;overflow:hidden;border-radius:50%;background:#142237;border:2px solid #ffda91;box-shadow:0 1px 8px #000}
 #defensePad .relief img{display:block;width:100%;height:100%}
 #parry kbd{width:auto;min-width:22px;padding:0 4px;top:.18em}#dodge kbd{top:1.3%}
-#qte.live #defensePad #parry{background:linear-gradient(152deg,#ffefa2,#ffbd20 58%,#ed8a0a);color:#17181b;text-shadow:none;box-shadow:0 0 0 4px #f6b73f4f,0 0 31px #fba522ed,inset 0 0 2px white;border-color:#fff8bf;outline-color:#ffe79c}
-#qte.live #defensePad #dodge{border-color:#fff1b9;box-shadow:0 0 18px #ffd27f93,inset 0 0 16px #ffd5819c;color:#fff4cf}
-#qte.live #parry:after{position:absolute;content:"";inset:-11%;border:3px solid #ffea99;border-right-color:transparent;border-left-color:transparent;border-radius:50%;transform:rotate(-15deg);animation:rotate .65s linear infinite}
-#qte.missed #defensePad button,#qte.late #defensePad button{filter:grayscale(.78) brightness(.6)}
+#defensePad button{transition:none}
+#parry .parryNow{display:none}
+#qte[data-style=blink].live #parry{color:#051724;background:linear-gradient(155deg,#edffff,#83f5ff 55%,#54cdea);border-color:white;outline:3px solid white;outline-offset:1px;box-shadow:0 0 14px #83f5ff,inset 0 0 9px #fff;text-shadow:none}
+#qte.live #parry .guardIcon{display:none}
+#qte.live #parry .parryNow{display:block;font-size:clamp(15px,min(2.38cqw,4.4cqh),32px);font-weight:950;line-height:1.1;letter-spacing:-.05em;margin:6% 0 2%}
+#qte.live #parry:after{content:"";position:absolute;inset:-2px;border:3px solid white;border-radius:50%;pointer-events:none;animation:parryPulse .23s ease-out both}
+@keyframes parryPulse{0%{transform:scale(1);opacity:1}65%{transform:scale(1.25);opacity:1}100%{transform:scale(1.16);opacity:.75}}
 #timingHelp{position:absolute;bottom:calc(100% + 2.2cqh);right:-1.14cqw;white-space:nowrap;font-size:clamp(10px,1.18cqw,17px);text-align:center;color:#fff0c0;background:linear-gradient(90deg,transparent,#12141ce8 12%,#12141ce8 86%,transparent);padding:.48em 1.46em;font-weight:750;text-shadow:1px 2px 4px #000}
-#qte.live #timingHelp{color:#ffdd75}
-#qte.nope #defensePad,#qte.ok #defensePad,#qte.dodged #defensePad{display:none}
+#timingHelp:empty,#qte.nope #defensePad,#qte.committed #defensePad,#qte.ok #defensePad,#qte.dodged #defensePad{display:none}
 #field:is([data-phase="qte"],[data-phase="clash"]) #commands{visibility:hidden}
 #field:is([data-phase="qte"],[data-phase="clash"],[data-phase="danger"]) #targets .target{pointer-events:none}
 #field:is([data-phase="qte"],[data-phase="clash"]) .reticle{display:none}
 #field[data-phase="qte"] .target.attacking .label,#field[data-phase="clash"] #targets{opacity:0}
 #field[data-phase="clash"] :is(#timeline,#party,.location){opacity:.33}
 #field[data-phase="clash"] #castbar{display:none}
-#field[data-phase="qte"] .member.incoming .avatar{outline:2px solid #ffce68;box-shadow:0 0 17px #ffbf5099}
-#field[data-phase="qte"] .member.incoming .herohead:before{position:absolute;bottom:calc(100% + 5px);left:0;content:'교대';font-size:10px;color:#ffd989;background:#352814d6;border:1px solid #ffc467ba;border-radius:3px;padding:1px 6px;text-shadow:none;font-weight:700}
-#field[data-phase="qte"] .member.incoming .status{bottom:calc(100% + 30px)}
-#field[data-phase="qte"] .herohead button.avatar{cursor:pointer}
+#field .herohead .avatar:disabled{cursor:default}
 #trainer{position:absolute;z-index:14;top:2.6%;left:2%;right:2%;display:flex;align-items:center;justify-content:space-between;gap:.9em;color:#fff;pointer-events:none;font-size:clamp(11px,1.18cqw,17px);line-height:1.3;font-weight:600;text-shadow:0 1px 4px #000}
 #trainer b{color:#ffe0a5;white-space:nowrap}
 #trainer #trainingRecord{min-width:0;flex:1;text-align:center;word-break:keep-all}
@@ -304,8 +303,109 @@ table{border-collapse:collapse;width:100%;font-size:13px;text-align:right}td,th{
 }
 @media(max-height:460px){#trialIntro{font-size:12px}.trainingOptions{gap:10px;margin:5px 0}#trialIntro p{margin:5px 0}#trialIntro #testPad{min-height:36px}#trainer button{min-height:30px}}
 #field[data-aspect="portrait"] #warning{top:12%;left:49%;font-size:clamp(10.5px,2.3cqw,15px)}
-#field[data-aspect="portrait"] #defensePad{right:6%;bottom:20.4%;gap:4cqw}
+#field[data-aspect="portrait"] #defensePad{right:6%;bottom:20.4%;gap:max(12px,4cqw)}
 #field[data-aspect="portrait"] #defensePad #dodge{margin-bottom:2.3cqh}
 #field[data-aspect="portrait"] #defensePad #timingHelp{font-size:clamp(10px,2.45cqw,15px)}
 #field[data-aspect="portrait"] #trainer{font-size:11px}
-@media(prefers-reduced-motion:reduce){#qte.live #parry:after{animation:none}}
+@media(prefers-reduced-motion:reduce){#qte.live #parry:after{animation:none;transform:scale(1.13)}}
+.group .seg.parryStyles button{display:flex;flex-direction:column;min-width:0;gap:5px;padding:8px 1px;font-size:13px}
+.parryStyles i{width:22px;height:22px;position:relative;display:grid;place-items:center}
+.parryStyles button[aria-pressed=false] i{opacity:.68}
+.parryStyles [data-parry-style=cross] i{background:linear-gradient(#ffda87,#ffda87) center/100% 2px no-repeat,linear-gradient(#ffda87,#ffda87) center/2px 100% no-repeat;filter:drop-shadow(0 0 3px #ffb42d99)}
+.parryStyles [data-parry-style=ring] i{border:1px solid #ffe6ba;border-radius:50%}
+.parryStyles [data-parry-style=ring] i:before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid #ffe6ba}
+.parryStyles [data-parry-style=blink] i:before{content:"";width:22px;height:6px;border-radius:2px;background:linear-gradient(to right,#ff9846 44%,transparent 44% 56%,#83f5ff 56%)}
+#styleHint{min-height:3.2em;margin:0 0 9px}
+.parryActions{display:grid;grid-template-columns:1fr 1.15fr;gap:7px}
+.parryActions button{padding:0 3px;gap:5px;font-size:13px;white-space:nowrap;min-height:38px}
+.parryActions button .icon{width:15px}
+.parryActions #practice{color:#ffe1ae;background:#362e22;border-color:#776044}
+
+/* Keep notices away from timing controls and the result actions. */
+body:has(#qte:not([hidden]),#end:not([hidden])) #toast{display:none}
+.group .parryStyles button{transition:filter .12s,transform .12s}
+/* 전투 소요 시간 · 전투별 기록 비교 */
+#end{justify-content:flex-start;gap:clamp(7px,1.3vh,16px);font-variant-numeric:tabular-nums}
+#end>*{flex-shrink:0}
+#end>:first-child{margin-top:auto}
+#end>:last-child{margin-bottom:auto}
+#end .flex{justify-content:center;flex-wrap:wrap;gap:8px}
+#end .flex button{font-size:clamp(12px,1em,14px);padding-inline:1.15em}
+.time-result{display:flex;justify-content:center;align-items:center;gap:1.2em;padding:6px 20px;border:1px solid #ffffff21;background:linear-gradient(95deg,#14202ac9,#243346ce);border-radius:10px}
+.time-result span{white-space:nowrap;font-size:.96em;color:#b8c7d8}
+.time-result b{display:inline-block;font-size:1.65em;line-height:1.1;margin-left:.42em;vertical-align:middle;color:white}
+.time-result small{font-size:.94em}
+.volatile,.diff-note{color:var(--gold)}
+#modal:has(.record-view){width:min(754px,95vw)}
+#content .record-view,.record-empty{font-variant-numeric:tabular-nums;line-height:1.5}
+.record-empty{padding:34px 4px 26px;text-align:center}
+.record-empty strong{font-size:18px;color:#fff}
+.record-empty p{margin:8px 0 20px}
+.record-empty small,.rec-help,.rec-top,.rec-caption span,.ref-meta{color:#a7bbd1;font-size:13px}
+.rec-top,.rec-caption,.rec-select{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rec-top>div{display:flex;gap:6px}
+.record-view .subtle{width:auto;min-height:36px;font-size:13px;padding:0 12px;white-space:nowrap}
+.rec-select{justify-content:flex-start;margin:18px 0 9px;gap:16px}
+.rec-select label{color:var(--gold);font-weight:700;white-space:nowrap}
+.rec-select select{flex:1;min-width:0;max-width:none;width:100%;height:42px;background:#0a131f;color:#eef7ff;padding:0 10px;border:1px solid #405369;border-radius:8px;cursor:pointer}
+.rec-grid{display:grid;gap:9px;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 23px}
+.rec-card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 3px;background:#1a2636;border:1px solid #304053;padding:13px;border-radius:10px}
+.rec-card strong{grid-column:1/-1;grid-row:2;font-size:clamp(19px,3.7vw,25px);color:#fff;line-height:1.15}
+.rec-card small{color:var(--low);font-size:13px}
+.signal-name{display:inline-flex;gap:.5em;align-items:center;white-space:nowrap}
+.signal-name.cross{color:var(--gold)}
+.signal-name.ring{color:#dbc1ff}
+.signal-name.blink{color:#7beaf8}
+.signal-name::before{content:"";flex:none;display:inline-block;width:.85em;height:.85em;background:currentColor}
+.signal-name.cross::before{clip-path:polygon(0 45%,39% 39%,50% 0,61% 39%,100% 45%,100% 55%,61% 61%,50% 100%,39% 61%,0 55%)}
+.signal-name.ring::before{border-radius:50%;background:transparent;box-shadow:inset 0 0 0 2px currentColor}
+.signal-name.blink::before{height:.42em;transform:skewX(-15deg);border-radius:1px}
+.rec-caption{margin-bottom:7px}
+.rec-caption strong{color:white;font-size:15px}
+.run-list{border-top:1px solid #405368}
+.run-row{border-bottom:1px solid var(--line)}
+.run-row summary{display:grid;align-items:center;grid-template-columns:1.45fr 1fr 1.25fr .86fr .9fr 12px;gap:8px;list-style:none;padding:12px 9px;font-size:13px;cursor:pointer}
+.run-row summary::-webkit-details-marker{display:none}
+.run-row summary::after{content:"";width:6px;height:6px;transform:rotate(45deg);border-right:1px solid #acc2d6;border-bottom:1px solid #acc2d6;justify-self:center;margin-top:-3px}
+.run-row[open] summary::after{transform:rotate(225deg);margin-top:3px}
+.run-row summary:hover,.run-row[open] summary{background:#ffffff08}
+.run-row.is-base summary{background:#fcbc5710;box-shadow:inset 2px 0 var(--gold)}
+.run-row summary strong,.run-delta{text-align:right;white-space:nowrap}
+.run-row summary strong{color:white;font-size:15px}
+.run-delta,.run-date{color:#a9bdd2}
+.is-base .run-delta{color:var(--gold)}
+.time-result .faster,.run-delta.faster{color:var(--aqua)}
+.run-more{background:#0d1622;padding:11px 14px;font-size:13px;line-height:1.85}
+.run-more strong{font-weight:600;color:var(--aqua)}
+.run-more button{margin:9px 0 4px}
+.rec-help{padding-top:16px}
+@media(max-height:500px),(max-width:660px){
+ #end{padding:8px;gap:6px}
+ #end h2{font-size:1.6em}
+ #end .summary{font-size:12px;gap:1.4em}
+ #end .summary b{font-size:1.15em}
+ #end table{font-size:11px;width:min(99%,454px)}
+ #end td,#end th{padding:3px}
+ #end .flex button{min-height:35px;padding-inline:10px}
+ .time-result{font-size:12px;padding:5px 9px;gap:10px}
+}
+@media(max-width:620px){
+ .rec-top,.rec-caption{flex-wrap:wrap;gap:5px}
+ .rec-select{gap:8px;font-size:13px}
+ .rec-select select{font-size:12px;padding-inline:4px}
+ .rec-select{flex-wrap:wrap}
+ .rec-select select{flex:1 1 232px}
+ .rec-card{padding:9px 6px;display:flex;flex-direction:column;align-items:flex-start;font-size:12px;gap:4px}
+ .rec-grid{gap:5px;margin-bottom:16px}
+ .rec-card strong{font-size:clamp(15px,4.8vw,21px)}
+ .rec-card small{font-size:11px}
+ .run-row summary{grid-template-columns:minmax(0,1fr) auto auto 10px;gap:4px 10px;font-size:12px}
+ .run-row summary .run-date{grid-area:2/1/3/3;font-size:11px}
+ .run-row summary .run-status{grid-area:1/2/2/3}
+ .run-row summary strong{grid-area:1/3/2/4}
+ .run-row summary .run-delta{grid-area:2/3/3/4}
+ .run-row summary::after{grid-area:1/4/3/5}
+ .run-more{font-size:12px}
+ .history-actions{flex-wrap:wrap;gap:6px}
+ .history-actions button{flex:1 1 auto;width:auto}
+}

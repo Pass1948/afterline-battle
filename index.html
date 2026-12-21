@@ -73,18 +73,18 @@
    <div id="warning" aria-live="polite"></div>
    <div id="defensePad">
     <span id="timingHelp"></span>
-    <button id="parry" aria-label="교대 패링" title="교대 패링 · Space">
+    <button id="parry" aria-label="패링" title="패링 · Space" aria-keyshortcuts="Space">
      <span class="relief" id="relief"></span>
-     <span class="guardIcon" data-icon="shield"></span><strong id="blockLabel">교대 패링</strong><kbd>Space</kbd>
+     <span class="guardIcon" data-icon="shield"></span><span class="parryNow" aria-hidden="true">지금!</span><strong id="blockLabel">패링</strong><kbd>Space</kbd>
     </button>
-    <button id="dodge" title="회피 · D 또는 Shift" aria-label="회피">
+    <button id="dodge" title="회피 · D 또는 Shift" aria-label="회피" aria-keyshortcuts="D Shift">
      <svg class="icon" viewBox="0 0 48 48"><circle cx="30" cy="10" r="4" fill="currentColor"/><path d="M10 17h13l9 10 9-7M28 16l-9 13 10 5 1 9M18 29 6 40M4 24h9M7 9h12" stroke-width="3.5"/></svg>
      <strong>회피</strong><kbd>D</kbd>
     </button>
    </div>
   </div>
   <div id="trainer" hidden>
-   <b id="trainingTitle">교대 연습</b><span id="trainingRecord"></span>
+   <b id="trainingTitle">패링 연습</b><span id="trainingRecord" aria-live="polite"></span>
    <button id="exitTraining" aria-label="연습 종료">연습 종료</button>
   </div>
   <div id="pauseOverlay" hidden><h2>일시 정지</h2><button class="primary" id="resume" data-icon="play">전투 계속</button></div>
@@ -107,6 +107,6 @@
 <dialog id="modal" aria-labelledby="modalTitle"><div class="modalhead"><h2 id="modalTitle"></h2><button class="iconbtn" id="dismiss" aria-label="닫기" data-icon="close"></button></div><div id="content"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>이 시뮬레이터는 JavaScript가 필요합니다.</noscript>
-<script src="images.js"></script><script src="battle.js"></script><script src="model.js"></script><script src="art.js"></script><script src="app.js"></script>
+<script src="images.js"></script><script src="battle.js"></script><script src="model.js"></script><script src="art.js"></script><script src="records.js"></script><script src="app.js"></script>
 </body>
 </html>

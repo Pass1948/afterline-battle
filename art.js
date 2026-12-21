@@ -125,64 +125,133 @@ function spellfx(f,scene,b,q,prog){
  f.restore()
 }
 
-// A golden cross marks the actual acceptance interval. Camera and impact time are independent of AV.
+// The battle clock is the only source for cue timing. A lunge never carries a cue.
 const sat=v=>clamp(v,0,1),smooth=v=>{v=sat(v);return v*v*(3-2*v)},morph=(a,b,p)=>a+(b-a)*p;
 function defenseShot(scene,b){
  const a=b.current,k=b.qte,hit=b.phase==='clash';
  if(!a||!k||(!hit&&b.phase!=='qte'))return null;
- let {w,h,points:ps,motion}=scene,src=ps[a.actor.id],hero=ps[a.target.id];
+ const {w,h,points:ps,motion}=scene,src=ps[a.actor.id],hero=ps[a.target.id];
  if(!src||!hero)return null;
- let t=hit?k.attempt:b.time,life=hit?b.time:0,after=hit?life-k.contact:-1,dodge=k.method==='dodge',swap=k.method==='assist';
- let portrait=w/h<1.09;
- let flash=t-k.from,signal=flash>=0&&!hit;
- const strike=hit?smooth(life/k.contact):0;
- // A hit-stop followed by a slow recoil, then a natural camera release.
- let pull=hit?smooth((after-(dodge?80:190))/(dodge?310:362)):0;
- let linger=hit&&after>=0,scale=scene.motion?1:0;
- let approach=smooth((t-k.from)/(k.total-k.from));
- let dash=hit?morph(approach*.68,1,strike)*(1-.89*pull):Math.pow(approach,1.45)*.9;
- let coil=smooth(t/k.from)*(1-dash);
- const reach=scene.mode===3?.19:.20;
- const unit=Math.min(h,w/1.46), agH=unit*(a.actor.key==='boss'?.606:a.actor.key==='eye'?.366:.512);
- let contactX=w*(portrait?.483:.493),contactY=h*(portrait?.444:.535);
- let shiftX=src.x+coil*w*.014*scale, shiftY=src.y-.014*h*coil*scale;
- let endpoint=contactX+agH*reach;
+ const t=hit?k.attempt:b.time,life=hit?b.time:0,after=hit?life-k.contact:-1;
+ const dodge=k.method==='dodge',portrait=w/h<1.09,scale=motion?1:0;
+ const pending=!hit&&k.attempt===null&&t<=k.to;
+ const style=b.cfg.parryStyle,live=pending&&Flow.inWindow(k,t);
+ const signal=pending&&(live||style==='ring'||style==='blink');
+ // Success moves into a short, clean approach immediately. A miss advances only after the window closes.
+ const contact=hit&&k.struck&&after>=0;
+ const pull=contact?smooth((after-(dodge?80:190))/(dodge?310:362)):0;
+ const enter=hit?smooth(life/k.contact):0;
+ const dash=hit?enter*(1-.89*pull):smooth((t-k.to)/(k.total-k.to));
+ const coil=smooth(t/k.from)*(1-dash);
+ const unit=Math.min(h,w/1.46),drone=a.actor.key==='eye';
+ const agH=unit*(a.actor.key==='boss'?.606:drone?.366:.512);
+ const contactX=w*(portrait?.483:.493),contactY=h*(portrait?.444:.535);
+ const shiftX=src.x+coil*w*.014*scale,shiftY=src.y-.014*h*coil*scale;
+ const endpoint=contactX+agH*(scene.mode===3?.19:.20);
  const foeH=morph(src.h,agH,dash);
- let posX=morph(shiftX,endpoint,dash),posY=morph(shiftY,contactY+agH*(a.actor.key==='eye'?.42:.50),dash)-Math.sin(dash*pi)*.044*unit*scale;
- let sparkX=posX-foeH*(a.actor.key==='eye'?0:.105),sparkY=posY-foeH*(a.actor.key==='eye'?.48:.672);
- let enter=hit?smooth(life/k.contact):0;
- const reflect=hit?Math.sin(Math.min(1,Math.max(0,after-68)/430)*Math.PI):0;
- const rapid=(hit?enter:0)*(1-.94*pull);
- let power=motion?rapid:0,zoom=1+power*(dodge?.115:.236)+(motion&&linger?.034*Math.exp(-after/180):0);
- let kick=motion&&linger?Math.exp(-after/60)*(dodge?2:6):0;
- let temp=hit?Math.min(1,life/k.contact):0;
+ const posX=morph(shiftX,endpoint,dash),posY=morph(shiftY,contactY+agH*(drone?.42:.50),dash)-Math.sin(dash*pi)*.044*unit*scale;
+ const reflect=contact?Math.sin(sat((after-68)/430)*pi):0;
+ const rapid=enter*(1-.94*pull);
+ const zoom=motion&&contact?1+rapid*(dodge?.115:.236)+.034*Math.exp(-after/180):1;
+ const kick=motion&&contact?Math.exp(-after/60)*(dodge?2:6):0;
  const guardX=morph(hero.x,w*(portrait?.29:.336),rapid),guardY=morph(hero.y,h*(portrait?.689:.89),rapid);
- const entrance=swap?morph(-.08*w,guardX,Math.min(1,temp*1.5)):guardX;
  const place=p=>{
   const a1={...p};
   if(p.u===a.actor){
-   Object.assign(a1,{x:posX,y:posY,ground:posY+(a.actor.key==='eye'?.33*foeH:0),h:foeH,tilt:(.14*coil-.21*dash+.068*reflect)*scale,wind:coil,drive:dash,flash:0});
-   let delay=Math.min(126,Math.max(100,(k.to-k.from)*.38));
-   const elapsed=flash+(hit?life:0);
-   a1.flash=.70*smooth((elapsed-delay)/56)*(1-(hit? smooth((after+10)/135):smooth((t-k.to)/Math.max(1,k.total-k.to))));
-  }else if(p.u===a.target){
-   if(hit){
-    const evade=dodge||swap;
-    let disappear=evade?rapid:0;
-    Object.assign(a1,{x:guardX-disappear*w*(swap?.34:portrait?.047:.127),y:guardY-disappear*h*(swap?.07:.025),h:hero.h*(1-(swap?.19:.055)*disappear),tilt:(evade?-.20:.09)*rapid*scale,alphaScale:1-disappear*(swap?.96:.02),focus:!swap});
-   }
-  }else if(hit&&swap&&p.u===k.guard){
-   let fullH=hero.h*(p.u.key==='si'?1.04:1);
-   let inX=entrance;
-   if(life<k.contact&&p.flank&&!p.off)inX=morph(p.x,guardX,smooth(temp*1.58));
-   Object.assign(a1,{off:false,focus:true,back:true,flank:false,x:inX,y:guardY+(.04*unit*reflect*scale),h:fullH,
-     alphaScale:(motion?smooth(temp*2.7):1)*(1-.78*pull),yaw:2.20,tilt:.094*rapid*scale});
+   Object.assign(a1,{x:posX,y:posY,ground:posY+(drone?.33*foeH:0),h:foeH,tilt:(.14*coil-.21*dash+.068*reflect)*scale,wind:coil,drive:dash});
+  }else if(hit&&p.u===a.target){
+   const evade=dodge?rapid:0;
+   Object.assign(a1,{x:guardX-evade*w*(portrait?.047:.127),y:guardY-evade*h*.025,h:hero.h*(1-.055*evade),tilt:(dodge?-.20:.09)*rapid*scale,focus:true});
   }else if(hit){a1.alphaScale=(p.alphaScale||1)*(1-.8*rapid)}
   return a1
  };
- return {hit,signal,swap,dodge,t,life,after,enter,linger,rapid,contactX,contactY,sparkX,sparkY,flash,scale,pull,kick,zoom,place,unit,guard:k.guard?.key}
+ return {hit,signal,style,live,contact,dodge,t,after,rapid,contactX,contactY,scale,kick,zoom,place,unit,
+         anchor:src,origin:{x:posX,y:posY,h:foeH},drone}
+}
+
+// The outer circle enters the band at "from", meets the center line at "mid",
+// and exits at "to". The halves can differ when the engine caps a long window.
+function drawTimingRing(g,scene,shot,k){
+ const {origin:p,unit:u,t,live}=shot,x=p.x,y=p.y-p.h*(shot.drone?.48:.54);
+ // Size against the stationary slot, reserving space for the wind-up.
+ // Recomputing from the bobbing sprite would shrink the target band at the edges.
+ const home=shot.anchor,reach=(scene.w*.014+home.h*.02)*shot.scale;
+ const room=Math.min(home.x,scene.w-home.x-reach,home.y-home.h*.6,scene.h-home.y+home.h*.4)-5;
+ const r=Math.max(10,Math.min(clamp(p.h*.405,u*.105,u*.148),room/1.65));
+ const half=clamp(r*.108,2,9),pen=clamp(r*.04,1.4,3.3);
+ const radius=t<k.from?morph(r*1.65,r+half,t/k.from)
+            :t<=k.mid?morph(r+half,r,(t-k.from)/(k.mid-k.from))
+            :morph(r,r-half,(t-k.mid)/(k.to-k.mid));
+ const circle=(radius,color,width)=>{
+  g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.arc(x,y,radius,0,tau);g.stroke()
+ };
+ const bright=live?'#fffeea':'#ffdf9f';
+ circle(r,'#050b1eb8',2*half+2);
+ circle(r,live?'#ffc95d9c':'#ffbc4944',2*half);
+ circle(r,live?'#fff1ac':'#ffdb86c9',pen*.7);
+ g.strokeStyle=bright;g.lineWidth=pen;
+ g.beginPath();
+ for(let i=0;i<4;i++){
+  const dx=Math.cos(i*pi/2),dy=Math.sin(i*pi/2);
+  g.moveTo(x+dx*(r-half*1.5),y+dy*(r-half*1.5));g.lineTo(x+dx*(r+half*1.5),y+dy*(r+half*1.5))
+ }
+ g.stroke();
+ circle(radius,'#0d192bc9',pen+2);
+ g.shadowColor=live?'#ffc349':'#ffc06a';g.shadowBlur=live?10:4;
+ circle(radius,bright,live?pen*1.32:pen)
+}
+
+// Find a free lane for the attacking unit's gauge, once per warning or layout.
+// The active unit's normal label is hidden during the warning.
+function gaugeLane(scene,k,shot,half,thick){
+ const {field,points,w,h}=scene;
+ if(scene.gauge?.qte===k&&scene.gauge.points===points)return scene.gauge;
+ const rect=field.getBoundingClientRect(),blocks=[];
+ for(const el of field.querySelectorAll('#targets .target:not(.attacking) .label,#trainer,#battleTools,#warning')){
+  const r=el.getBoundingClientRect();
+  if(r.width&&r.height&&getComputedStyle(el).visibility!=='hidden'){
+   blocks.push({left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top})
+  }
+ }
+ const p=shot.origin,margin=half+6,pad=thick+4;
+ const x=clamp(p.x,margin,w-margin),top=p.y-p.h;
+ const y0=clamp(top-1.7*thick,pad,h-pad);
+ // Check both sides of each obstacle. Sliding only down can cover a neighbour's HP.
+ const lane=blocks.filter(r=>x+margin>r.left&&x-margin<r.right);
+ const options=[y0,...lane.flatMap(r=>[r.top-pad,r.bottom+pad])];
+ const free=options.filter(y=>y>=pad&&y<=h-pad&&lane.every(r=>y<=r.top-pad||y>=r.bottom+pad));
+ const cost=y=>Math.abs(y-y0)+Math.max(0,y-top);
+ const y=free.sort((a,b)=>cost(a)-cost(b))[0]??y0;
+ scene.gauge={qte:k,points,x,y};
+ return scene.gauge
+}
+
+function drawBlinkGauge(g,scene,shot,k){
+ const half=clamp(shot.unit*.12,29,94),thick=clamp(half*.15,5,12);
+ const {x,y}=gaugeLane(scene,k,shot,half,thick);
+ const live=shot.live,accent=live?'#83f5ff':'#ff9846';
+ const fill=live?1:sat(shot.t/k.from);
+ g.translate(x,y);g.lineJoin='round';
+ // Opposed tapered bars meet a hollow diamond. The diamond seals on activation.
+ for(const side of [-1,1]){
+  g.save();g.scale(side,1);
+  const a=thick*1.42,z=half;
+  g.beginPath();g.moveTo(a-3,-thick*.64);g.lineTo(z,-thick*.64);g.lineTo(z-thick*.72,thick*.64);g.lineTo(a-3,thick*.64);g.closePath();
+  g.fillStyle='#071528ea';g.fill();g.strokeStyle=accent;g.lineWidth=1.25;g.stroke();
+  g.save();g.clip();g.fillStyle=accent;g.fillRect(morph(z,a-3,fill),-thick*.43,z,thick*.86);g.restore();
+  if(live){
+   g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(z-thick*.32,-thick*.75);g.lineTo(z+thick*.25,0);g.lineTo(z-thick*.5,thick*.75);g.stroke()
+  }
+  g.restore()
+ }
+ g.shadowColor=accent;g.shadowBlur=live?10:4;
+ g.rotate(pi/4);g.fillStyle=live?'#f5ffff':'#111c2c';g.strokeStyle=accent;
+ g.lineWidth=clamp(thick*.27,1.5,3);
+ const d=thick*.74;
+ g.fillRect(-d,-d,2*d,2*d);g.strokeRect(-d,-d,2*d,2*d)
 }
 function drawSignal(g,scene,shot,b){
+ if(!shot.signal&&!shot.contact)return;
  const w=scene.w,h=scene.h,u=shot.unit;
  g.save();
  const line=(x,y,X,Y,color,size=1)=>{g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.strokeStyle=color;g.lineWidth=size;g.stroke()};
@@ -196,38 +265,26 @@ function drawSignal(g,scene,shot,b){
   g.globalAlpha*=power;g.fillStyle=grad;g.beginPath();g.moveTo(-len,0);g.lineTo(-len*.085,-half*.45);g.lineTo(0,-half);g.lineTo(len*.08,-half*.43);g.lineTo(len,0);g.lineTo(len*.08,half*.43);g.lineTo(0,half);g.lineTo(-len*.085,half*.45);g.fill();g.restore()
  }
  if(!shot.hit){
-  let x=shot.sparkX,y=shot.sparkY;
-  if(shot.signal&&shot.t<=b.qte.to){
-   const decay=shot.scale?Math.exp(-shot.flash/142):.33,amp=.45+.55*decay,thick=Math.max(1,u/445);
-   g.globalCompositeOperation='lighter';
-   g.globalAlpha=.82*amp;
-   flare(x,y,u*(.17+decay*.107),'#fff9afed','#ff980952');
-   for(let [width,alpha] of [[32,.05],[16,.12],[6,.36],[2,.78]]){
-    g.globalAlpha=alpha*amp;line(0,y,w,y,'#ff8a21',width*thick);
-    g.globalAlpha*=.78;line(x,0,x,h,'#ff992d',width*thick*.59)
-   }
-   g.globalAlpha=amp;line(0,y,w,y,'#ffdc6d',1.8*thick);
-   line(x,0,x,h,'#ffbe64',1.1*thick);
-   ribbon(x,y,0,w*.61,6*thick,'#ffb330');
-   ribbon(x,y,pi*.5,h*.6,3.8*thick,'#ffb53c');
-   ribbon(x,y,-.66,u*.082,2.5*thick,'#ffe086',.9);
-   ribbon(x,y,.91,u*.073,2.5*thick,'#fff5bc',.9);
-   g.globalAlpha=.84;
-   for(let i=0;i<17;i++){
-    const rad=(i*.078+shot.flash*.00069*shot.scale)%1,xx=x+Math.cos(i*1.266)*rad*.185*u,yy=y+Math.sin(i*1.266)*rad*.125*u;
-    line(xx,yy,xx+(xx-x)*.115,yy+(yy-y)*.12,'#ffd367',1.35*thick)
-   }
+  if(shot.style==='ring')drawTimingRing(g,scene,shot,b.qte);
+  else if(shot.style==='blink')drawBlinkGauge(g,scene,shot,b.qte);
+  else{
+   const p=shot.origin,x=p.x-p.h*(shot.drone?0:.105),y=p.y-p.h*(shot.drone?.48:.672);
+   const decay=shot.scale?Math.exp(-(shot.t-b.qte.from)/140):.35;
+   const thick=clamp(u/435,.92,2),length=Math.max(94,Math.min(.44*w,.60*u));
+   // Limit the glow to the two beams. The underlying enemy retains its own colors.
+   g.globalCompositeOperation='lighter';g.shadowColor='#ff8426';g.shadowBlur=9*thick;
+   g.globalAlpha=.72+.28*decay;
+   ribbon(x,y,0,length,4.9*thick,'#ff932a',.74);
+   ribbon(x,y,pi*.5,length*.69,3.5*thick,'#ffa333',.72);
+   g.shadowBlur=0;
+   ribbon(x,y,0,length*.96,1.65*thick,'#ffcd68');
+   ribbon(x,y,pi*.5,length*.62,1.4*thick,'#ffce72');
+   flare(x,y,thick*(11+6*decay),'#fffde7','#ffbb4585')
   }
   g.restore();return
  }
  let x=shot.contactX,y=shot.contactY,dt=shot.after;
- // Guard sweeps into contact. A separate, lighter arc marks the evasive movement.
- let fade=shot.rapid,color=shot.dodge?'#47dfff':'#ff9317',bright=shot.dodge?'#81fff9':'#ffe575';
- if(!shot.dodge){
-  const sx=shot.swap?x-u*(.49-.38*shot.enter):x-u*.123,sy=y+(.18-.16*shot.enter)*u;
-  g.globalCompositeOperation='lighter';g.globalAlpha=.5*fade;
-  for(let j=0;j<5;j++)ribbon(sx,sy+j*u*.008,-.26+.017*j,u*.444,u*.005,bright,.2+j*.12)
- }
+ const color=shot.dodge?'#47dfff':'#ff9317',bright=shot.dodge?'#81fff9':'#ffe575';
  if(dt>=0){
   let life=sat((dt-75)/455),flash=Math.exp(-dt/83);
   const decay=1-smooth((dt-148)/(shot.dodge?224:339));
@@ -296,7 +353,7 @@ class Scene{
   this.game=game;this.mode=2;this.time=0;this.points={};this.hits={};this.pulses=[];
   this.field=document.getElementById('field');this.sc=document.getElementById('stage');this.fc=document.getElementById('fx');
   this.ctx=this.sc.getContext('2d');this.fx=this.fc.getContext('2d');this.models=null;this.w=this.h=0;
-  this.faces={};this.sprites={};this.finish={};this.backs={};this.tint={};this.focusId='';this.previousPlan=''
+  this.faces={};this.sprites={};this.finish={};this.backs={};this.gauge=null;this.focusId='';this.previousPlan=''
   this.stars=Array.from({length:38},(_,i)=>[Math.random(),Math.random(),.22+Math.random(),2*Math.random()+.2]);
   this.motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
  }
@@ -312,11 +369,6 @@ class Scene{
    let g=canvas(200,200),c=g.getContext('2d'),grad=c.createLinearGradient(0,0,170,200);
    grad.addColorStop(0,Flow.units[key].color);grad.addColorStop(1,'#182435');c.fillStyle=grad;c.fillRect(0,0,200,200);c.drawImage(head,0,0,200,200);
    this.faces[key]=g.toDataURL('image/webp',.91);this.sprites[key]=s;
-   if(i>=6){
-    let mask=canvas(s.width,s.height),mg=mask.getContext('2d');
-    mg.drawImage(s,0,0);mg.globalCompositeOperation='source-in';mg.fillStyle='#ffb329';mg.fillRect(0,0,mask.width,mask.height);
-    this.tint[key]=mask
-   }
    this.finish[key]=i>=3&&i<=5?alt[i-3]:s;if(i<6)this.backs[key]=backs[i]
   }
   this.resize();this.layout();
@@ -356,7 +408,7 @@ class Scene{
   if(!plan)plan=this.focusPlan();
   const {hero,live,mode,side,foe,key}=plan, {w,h}=this;
   const portrait=w/h<1.09,flat=w/h>=1.87,squeeze=w/h<1.47;
-  const swap=this.focusId&&this.focusId!==hero.id;
+  const focusChanged=this.focusId&&this.focusId!==hero.id;
   this.focusId=hero.id;this.previousPlan=key;
   this.field.dataset.shot=mode;this.field.dataset.aspect=portrait?'portrait':squeeze?'narrow':'wide';
   this.field.dataset.crowd=String(b.foes.length>=4);
@@ -366,7 +418,7 @@ class Scene{
   const cam=this.field.querySelector('#atmos');
   const pan=(hero.slot%3-1)*-.75-shift*.75;
   cam.style.transform='translate3d('+pan.toFixed(2)+'%,0,0) scale('+(underFire?1.089:boarding?1.05:1.055)+')';
-  if(swap&&this.motion&&!b.paused&&this.field.animate&&mode!=='defend'){
+  if(focusChanged&&this.motion&&!b.paused&&this.field.animate&&mode!=='defend'){
    let shot=document.getElementById('shot');
    this.cameraCut?.cancel();
    this.cameraCut=shot.animate([
@@ -451,7 +503,7 @@ class Scene{
   }
 
  }
- reset(){this.focusId='';this.hits={};this.pulses=[];this.layout()}
+ reset(){this.focusId='';this.hits={};this.pulses=[];this.gauge=null;this.layout()}
  draw(ms){
   const b=this.game();if(!b||!this.sprites.yun)return;
   if(this.w!==this.field.clientWidth||this.h!==this.field.clientHeight)this.resize();
@@ -483,6 +535,7 @@ class Scene{
    let bob=this.motion?Math.sin(tm*.003+u.slot*1.27+(u.ally?1:5)):0;
    let y=p.y+(u.key==='eye'?bob*p.h*.05:0)-front*p.h*travel*(p.focus?.68:.46);
    let view={...p,x,y,effort,bob,hit,front,isActor,alpha:(p.alphaScale||1)*(alive(u)?1:clamp(1-hit/470,0,1)),tm};
+   if(shot&&isActor)shot.origin=view;
    if(!alive(u)){view.y+=p.h*.12*(1-view.alpha)}
    let active=b.owner===u||isActor;
    g.save();g.globalAlpha=view.alpha;
@@ -502,10 +555,6 @@ class Scene{
     if(p.flank)g.filter='brightness(.84) saturate(.86)';
     if(inHit&&hit<130)g.filter='brightness(1.7)';
     g.drawImage(img,-iw*.5,-ih,iw,ih);
-    if(p.flash>0&&this.tint[u.key]){
-     g.globalAlpha=p.flash;g.globalCompositeOperation='lighter';g.shadowColor='#ffb932';g.shadowBlur=16;
-     g.drawImage(this.tint[u.key],-iw*.5,-ih,iw,ih)
-    }
     if(inHit&&hit<130)g.filter='none';
     g.restore()
    }

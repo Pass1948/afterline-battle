@@ -335,7 +335,7 @@ const vert=`
 attribute vec3 xyz,normal,color;
 attribute float jointID,lit;
 uniform vec2 viewport,anchor;
-uniform float scale,yaw,phase,effort,motion,hit,flare,tilt;
+uniform float scale,yaw,phase,effort,motion,hit,tilt;
 uniform int mode;
 varying vec3 shade;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -372,7 +372,7 @@ void main(){
  float rim=pow(max(0.,1.-abs(n.z)),3.);
  vec3 edge=mix(vec3(.17,.42,.72),vec3(1.,.61,.31),smoothstep(-.8,.85,n.x));
  vec3 c=color*lam+vec3(.028,.041,.08)*(1.-df)*.5+rim*edge*.54;
- shade=mix(mix(c,color*1.15+vec3(.045),lit),vec3(1.,.83,.69),hit*.72);shade+=vec3(1.,.58,.065)*flare;
+ shade=mix(mix(c,color*1.15+vec3(.045),lit),vec3(1.,.83,.69),hit*.72);
 }`;
 const frag=`precision mediump float;varying vec3 shade;uniform float opacity;void main(){gl_FragColor=vec4(shade,opacity);}`;
 class MeshStage{
@@ -388,7 +388,7 @@ class MeshStage{
   let program=this.p=g.createProgram();g.attachShader(program,shader(g.VERTEX_SHADER,vert));g.attachShader(program,shader(g.FRAGMENT_SHADER,frag));g.linkProgram(program);
   if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));g.useProgram(program);
   this.a=['xyz','normal','color','jointID','lit'].map(a=>g.getAttribLocation(program,a));
-  this.u=Object.fromEntries(['viewport','anchor','scale','yaw','phase','effort','motion','hit','opacity','mode','flare','tilt'].map(k=>[k,g.getUniformLocation(program,k)]));
+  this.u=Object.fromEntries(['viewport','anchor','scale','yaw','phase','effort','motion','hit','opacity','mode','tilt'].map(k=>[k,g.getUniformLocation(program,k)]));
   this.objects={};
   g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.clearColor(0,0,0,0)
  }
@@ -415,7 +415,7 @@ class MeshStage{
    g.uniform1f(U.yaw,facing+this.turn+.13*effort+.02*bob);
    g.uniform1f(U.scale,h/(key==='eye'?1.8:key==='si'?2.42:key==='boss'?2.18:key==='yun'?2.16:1.98));
    g.uniform2f(U.anchor,x,y);g.uniform1f(U.phase,tm*.001+u.slot*1.36);
-   g.uniform1f(U.effort,effort);g.uniform1f(U.motion,motion?1:0);g.uniform1f(U.hit,Math.max(0,1-hit/205));g.uniform1f(U.opacity,p.alpha);g.uniform1f(U.flare,p.flash||0);g.uniform1f(U.tilt,p.tilt||0);
+   g.uniform1f(U.effort,effort);g.uniform1f(U.motion,motion?1:0);g.uniform1f(U.hit,Math.max(0,1-hit/205));g.uniform1f(U.opacity,p.alpha);g.uniform1f(U.tilt,p.tilt||0);
    g.uniform1i(U.mode,key==='eye'?2:u.ally?0:1);
    g.drawArrays(g.TRIANGLES,0,obj.count)
   }

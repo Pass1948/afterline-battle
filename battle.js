@@ -14,7 +14,7 @@ const units={
  boss:{name:'균열 집행자',hp:4350,atk:388,def:112,spd:93,guard:165,color:'#ff9561'}
 };
 const initial={
- count:3,flex:'lee',mobs:2,boss:true,first:'blade',sp:3,energy:60,seed:17,
+ count:3,flex:'lee',mobs:2,boss:true,first:'blade',sp:3,energy:60,parryStyle:'cross',
  mobHp:100,mobAtk:100,mobSpd:100,bossHp:100,bossAtk:100,bossSpd:100,guard:100,
  basic:100,skill:100,ult:100,shields:100,heal:100,boost:75,advance:45,delay:22,
  breakPush:25,energyRate:100,shieldDef:30,parryMs:340,tell:1500,reward:100,assist:0,
@@ -22,6 +22,14 @@ const initial={
  heroes:Object.fromEntries(Object.entries(units).filter(([,s])=>s.role).map(([k,u])=>[k,{hp:u.hp,atk:u.atk,def:u.def,spd:u.spd}]))
 };
 const defaults=()=>JSON.parse(JSON.stringify(initial));
+// Each run starts with the same auto-input sequence. Ignore old saved seeds.
+const autoSeed=17;
+function battleConfig(cfg){
+ const copy=JSON.parse(JSON.stringify(cfg));
+ delete copy.seed;
+ if(!['cross','ring','blink'].includes(copy.parryStyle))copy.parryStyle='cross';
+ return copy
+}
 const statusNames={boost:'만조',buff:'피해 증가',shield:'보호막',fort:'방어 강화',evade:'회피',taunt:'도발',riposte:'반격',weak:'방어 감소',dot:'침식',mark:'표식',break:'그로기'};
 function windowFor(c,level=0){
  const scale=[1,.8,.63][level],total=round(c.tell*(level===2?.87:1));
@@ -41,8 +49,9 @@ const fmt=x=>Math.max(0,Math.ceil(x-1e-7));
 const round2=x=>Math.round(x*100)/100;
 class Battle{
  constructor(cfg,events=()=>{}){
-  this.cfg=JSON.parse(JSON.stringify(cfg));this.emit=events;this.rng=cfg.seed>>>0;
-  this.settingsHistory=[{av:0,config:this.cfg}];this.clock=0;this.round=1;this.next=cfg.firstCycle;this.sp=cfg.sp;this.queue=[];this.seq=0;this.serial=0;this.log=[];this.counters={attempts:0,parries:0,dodges:0,switches:0,windows:0,kills:0,damage:0,taken:0,breaks:0,ults:0};
+  this.cfg=battleConfig(cfg);this.emit=events;this.rng=autoSeed;
+  this.settingsHistory=[{av:0,config:this.cfg}];this.clock=0;this.round=1;this.next=cfg.firstCycle;this.sp=cfg.sp;this.queue=[];this.seq=0;this.serial=0;this.log=[];
+  this.counters={windows:0,attempts:0,parries:0,manualParries:0,autoParries:0,dodges:0,early:0,late:0,unanswered:0,kills:0,damage:0,taken:0,breaks:0,ults:0};
   this.auto=false;this.speed=1;this.paused=false;this.phase='init';this.time=0;this.version=0;this.done=null;this.selected=null;this.partner=null;this.current=null;this.owner=null;
   this.party=roles.slice(0,3);if(cfg.count===4)this.party.push(cfg.flex);
   this.heroes=this.party.map((k,i)=>this.unit(k,i,true));
@@ -59,12 +68,11 @@ class Battle{
   return {...d,key,id:(ally?'a':'e')+i,slot:i,ally,max:d.hp,maxGuard:d.guard||0,energy:ally?Math.min(c.energy,c.maxEnergy):0,shield:0,dist:10000,turns:0,buffs:{},damage:0,taken:0,blocked:0,healing:0,counter:0,ultra:0,phase2:false,queued:false}
  }
  canApply(cfg){
-  return !this.done&&cfg.limit>=this.round&&!['count','flex','mobs','boss','first','firstCycle','sp','energy'].some(k=>cfg[k]!==this.cfg[k])
+  return !this.done&&cfg.limit>=this.round&&(cfg.parryStyle??'cross')===this.cfg.parryStyle&&!['count','flex','mobs','boss','first','firstCycle','sp','energy'].some(k=>cfg[k]!==this.cfg[k])
  }
  apply(cfg){
   if(!this.canApply(cfg))return false;
-  if(cfg.seed!==this.cfg.seed)this.rng=cfg.seed>>>0;
-  this.cfg=JSON.parse(JSON.stringify(cfg));
+  this.cfg=battleConfig(cfg);
   for(const a of this.all){
    const fresh=this.unit(a.key,a.slot,a.ally),hp=ratio(a);
    a.hp=a.hp>0?Math.max(1,round(hp*fresh.max)):0;
@@ -171,50 +179,45 @@ class Battle{
  beginFoe(h,preferred=null){
   h.dist=10000;
   let a=this.living(true),provoke=a.find(x=>x.buffs.taunt);
-  let victim=(preferred&&alive(preferred)?preferred:null)||provoke||a[(Math.max(0,h.turns-1)+h.slot)%a.length];let move=this.nextFoeMove(h);
+  let victim=(a.includes(preferred)?preferred:null)||provoke||a[(Math.max(0,h.turns-1)+h.slot)%a.length];let move=this.nextFoeMove(h);
   this.current={actor:h,target:victim,...move};
   this.note('foe',h.name+' · '+move.title+' → '+(move.area?'아군 전체':victim.name));
   if(move.kind==='heavy'){
    this.counters.windows++;const win=windowFor(this.cfg,h.key==='boss'?(h.phase2?2:1):0),total=win.total;
-   this.qte={...win,attempt:null,succeed:null,auto:this.auto&&this.cfg.assist>0&&this.random()*100<this.cfg.assist};
+   this.qte={...win,guard:victim,attempt:null,succeed:null,auto:false,struck:false};
    this.setPhase('qte',total);this.event('warn',{a:this.current})
   }else{this.setPhase('danger',830);this.event('warn',{a:this.current})}
  }
- // Intercept is an off-turn action. It never consumes or resets an ally's AV.
- interceptor(){
-  const victim=this.current?.target, party=this.heroes;
-  if(!victim?.ally)return null;
-  for(let n=1;n<=party.length;n++){
-   const u=party[(victim.slot+n)%party.length];if(alive(u))return u
-  }
-  return victim
- }
- parry(byAuto=false,method='assist',pick=null){
+ // Only the target may defend. This never consumes or resets a normal turn.
+ parry(byAuto=false,method='block',pick=null){
   if(this.paused||this.phase!=='qte'||this.qte.attempt!==null)return false;
-  if(pick&&(!pick.ally||!alive(pick)||!this.heroes.includes(pick)))return false;
-  const q=this.qte,v=this.current.target,dodge=method==='dodge',defender=dodge?v:(pick||this.interceptor());
-  if(!alive(defender))return false;
-  q.method=dodge?'dodge':defender===v?'block':'assist';q.guard=defender;
+  const q=this.qte,dodge=method==='dodge';
+  if((!dodge&&method!=='block')||!alive(q.guard)||(pick&&pick!==q.guard))return false;
+  q.method=method;q.auto=byAuto;
   q.attempt=this.time;q.succeed=inWindow(q,this.time);q.offset=round(q.attempt-q.mid);
-  this.counters.attempts++;
-  const stamp=(q.offset>0?'+':'')+q.offset+'ms';
-  const action=dodge?'회피':defender===v?'직접 패링':'교대 패링';
-  if(!q.succeed){
-   this.note('miss',action+' 실패 · '+(this.time<q.from?'빠름 ':'늦음 ')+stamp);this.event('early',{a:this.current});return false
-  }
-  if(dodge)this.counters.dodges++;
-  else{this.counters.parries++;if(defender!==v)this.counters.switches++}
-  q.contact=dodge?107:124;q.struck=false;q.auto=byAuto;
-  this.current.guard=defender;
-  this.note(dodge?'dodge':'parry',(byAuto?'자동 ':'')+action+' · '+(defender===v?v.name:v.name+' → '+defender.name)+' · 피해 0 · '+stamp);
-  this.setPhase('clash',dodge?500:680);this.event('intercept',{a:defender,target:v,method:q.method});
+  this.counters.attempts++;this.version++;
+  if(!q.succeed)return false;
+  q.contact=dodge?107:124;
+  this.setPhase('clash',dodge?500:680);
   return true
  }
  strike(){
   const q=this.qte;
-  if(!q||!q.succeed||q.struck)return;
+  if(!q?.succeed||q.struck||this.time<q.contact)return;
   q.struck=true;
-  this.event(q.method==='dodge'?'evaded':'perfect',{a:q.guard,victim:this.current.target,source:this.current.actor,method:q.method})
+  const dodge=q.method==='dodge',stamp=(q.offset>0?'+':'')+q.offset+'ms';
+  if(dodge)this.counters.dodges++;
+  else{this.counters.parries++;this.counters[q.auto?'autoParries':'manualParries']++}
+  this.note(dodge?'dodge':'parry',(q.auto?'자동 ':'')+(dodge?'회피':'패링')+' 성공 · '+q.guard.name+' · 피해 0 · '+stamp);
+  this.event(dodge?'evaded':'perfect',{a:q.guard,victim:q.guard,source:this.current.actor,method:q.method});
+  this.event('float',{a:q.guard,label:dodge?'회피 · 0':'패링 · 0',tone:dodge?'heal':'shield'})
+ }
+ missedDefense(q){
+  if(q.attempt===null){this.counters.unanswered++;this.note('miss','방어 미입력');return}
+  const early=q.attempt<q.from,stamp=(q.offset>0?'+':'')+q.offset+'ms';
+  this.counters[early?'early':'late']++;
+  this.note('miss',(q.method==='dodge'?'회피':'패링')+' 실패 · '+(early?'빠름 ':'늦음 ')+stamp);
+  this.event('early',{a:this.current})
  }
  reward(h,enemy){
   let m=this.cfg.reward/100;
@@ -253,11 +256,10 @@ class Battle{
   if(this.phase==='clash'&&q?.succeed){
    this.strike();
    if(q.method!=='dodge')this.reward(q.guard,h);
-   this.event('float',{a:q.guard,label:q.method==='dodge'?'회피 · 0':'패링 · 0',tone:q.method==='dodge'?'heal':'shield'});
    a.deflected=true;
   }else{
    this.event('impact',{a});
-   if(this.phase==='qte'&&q.attempt===null)this.note('miss','방어 미입력');
+   if(this.phase==='qte')this.missedDefense(q);
    for(const u of a.area?this.living(true):[t])this.hit(h,u,a.power,0,a.kind)
   }
   this.setPhase('resolve',q?.succeed?165:360);this.qte=null
@@ -327,12 +329,13 @@ class Battle{
  tick(ms){
   if(this.paused||this.done)return;
   if(this.phase==='choice'&&!this.auto)return;
-  const timed=this.phase==='qte'||this.phase==='clash';
+  const before=this.time,timed=this.phase==='qte'||this.phase==='clash';
   this.time+=ms*(timed?1:this.speed);
   if(this.phase==='qte'){
    const q=this.qte;
-   if(!q.signaled&&this.time>=q.from){q.signaled=true;this.event('flash',{a:this.current})}
-   if(q.auto&&this.auto&&q.attempt===null&&this.time>=q.mid){
+   if(q.attempt===null&&!q.signaled&&inWindow(q,this.time)){q.signaled=true;this.event('flash',{a:this.current})}
+   // Cross the midpoint only once. A prior manual attempt always wins.
+   if(q.attempt===null&&this.auto&&before<q.mid&&this.time>=q.mid&&this.cfg.assist>0&&this.random()*100<this.cfg.assist){
     const carry=this.time-q.mid;this.time=q.mid;this.parry(true);this.time=carry
    }
   }
