@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a111b">
+<title>잔향선 · 전투 시뮬레이터</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="i-mark" viewBox="0 0 48 48"><path fill="currentColor" stroke="none" d="M3 25 19 4h8L15 20h27L27 43h-9l11-16H3Zm4 5h9l-5 7H2Zm27-13 5-7h8l-5 7Z"/></symbol>
+<symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 9H8L13 5V19L8 15H4Z M16 9Q19 12 16 15M19 6Q25 12 19 18"/></symbol>
+<symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z M16 9L22 15M22 9L16 15"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9c0-4 6-4 6 0 0 2-3 2-3 5M12 17h.01"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M4 15v5h5M15 20h5v-5"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6H8 M12 6H20 M4 12H14 M18 12H20 M4 18H6 M10 18H20"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.6" stroke-linecap="square"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z" fill="currentColor"/></symbol>
+<symbol id="i-fast" viewBox="0 0 24 24"><path d="m3 5 8 7-8 7zm10 0 8 7-8 7z" stroke-width="1.6"/></symbol>
+<symbol id="i-auto" viewBox="0 0 24 24"><path d="M4 10A8 8 0 0 1 18 6l2 2v-5M20 14A8 8 0 0 1 6 18l-2-2v5M4 16h5M20 8h-5"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="i-log" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h8m-8 4h8m-8 4h5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="i-attack" viewBox="0 0 48 48"><path d="m12 30 25-25 6-1-1 7-24 24-6-5Zm4 2 23-24M7 25l16 16M12 35l-7 7" stroke-width="3"/><path d="M6 20C13 11 21 7 29 6 20 11 14 15 6 20Zm22 20c7-4 12-11 14-20-6 10-8 12-14 20Z" fill="currentColor"/></symbol>
+<symbol id="i-skill" viewBox="0 0 48 48"><path d="M24 3c0 9 10 13 10 22 0 7-5 11-10 11a11 11 0 0 1-11-11C13 18 21 13 24 3Z" stroke-width="2.5"/><path d="M23 16c-1 7 8 8 4 15-5 2-10-2-8-7z" fill="currentColor"/><path d="M34 13C54 34 30 53 13 39 M14 35C4 32 3 19 12 12L6 24M29 40l8-4" stroke-width="2.5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 48 48"><path d="M24 4c7 6 13 7 18 7-1 14-5 26-18 33C11 37 7 25 6 11c5 0 11-1 18-7Z" stroke-width="3"/><path d="M24 12c2 2 6 4 10 5-2 9-4 13-10 19Z" fill="currentColor"/></symbol>
+<symbol id="i-clock" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" stroke-width="3"/><path d="M24 10v14l10 6M10 6 4 13M38 6l6 7M3 31l8 11" stroke-width="3"/></symbol>
+<symbol id="i-cure" viewBox="0 0 48 48"><path d="M19 5h10v14h14v10H29v14H19V29H5V19h14Z" stroke-width="3"/></symbol>
+<symbol id="i-star" viewBox="0 0 48 48"><path d="M24 3 29 18 44 24 29 30 24 45 19 30 4 24 19 18Z" stroke-width="3"/><path d="M8 8l8 7m16 17 8 8M8 40l8-8m16-17 8-7" stroke-width="3"/></symbol>
+<symbol id="i-diamond" viewBox="0 0 24 24"><path d="m12 2 9 10-9 10-9-10Zm0 6 4 4-4 4-4-4Z"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+</defs>
+</svg>
+<header id="header">
+ <div class="brand"><svg class="icon"><use href="#i-mark"/></svg><h1>잔향선</h1><span>전투 시뮬레이터</span></div>
+ <div class="header-tools">
+  <div class="seg view"><button data-mode="2" aria-pressed="true">2D <em>일러스트</em></button><button data-mode="3" aria-pressed="false">3D <em>모델</em></button></div>
+  <button class="iconbtn" id="sound" title="효과음 켜기" aria-label="효과음 켜기" data-icon="muted"></button>
+  <button class="iconbtn" id="help" title="조작법과 기술" aria-label="조작법과 기술" data-icon="help"></button>
+  <button class="iconbtn" id="full" title="전체 화면" aria-label="전체 화면" data-icon="expand"></button>
+  <button class="iconbtn mobile" id="openSettings" aria-label="전투 설정" data-icon="settings"></button>
+ </div>
+</header>
+<main id="main">
+ <div id="play">
+ <section id="field" aria-label="한강 철교 전투">
+  <div id="shot"><div id="atmos"></div>
+  <canvas id="stage" aria-hidden="true"></canvas><canvas id="gl" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas>
+  <div class="shade"></div><div id="targets"></div><div id="pops"></div></div>
+  <div class="location"><div class="zone"><b>01</b>한강 철교</div><div class="turnstamp"><span id="round">1 라운드</span><i></i><span id="av">0 AV</span></div></div>
+  <div id="battleTools">
+   <button id="speed" title="배속 전환 (X)" aria-pressed="false" data-icon="fast">1×</button>
+   <button id="auto" title="자동 전투 (A)" aria-pressed="false" data-icon="auto">자동</button>
+   <button id="pause" title="일시 정지 (P)" aria-label="일시 정지" data-icon="pause"></button>
+   <button id="replay" title="다시 시작" aria-label="다시 시작" data-icon="reset"></button>
+  </div>
+  <button id="timeline" title="행동 수치 상세 보기" aria-label="행동 수치 상세 보기"></button>
+  
+  <div id="castbar" aria-live="polite"></div>
+  <div id="fieldBottom">
+   <div id="party"></div>
+   <div id="commands">
+    <div id="sp"></div>
+    <button class="cmd" id="basic"><span data-icon="attack"></span><b>일반 공격</b><kbd>Q</kbd></button>
+    <button class="cmd" id="skill"><span id="skillIcon" data-icon="skill"></span><b>스킬</b><kbd>E</kbd></button>
+   </div>
+  </div>
+  <div id="targetHint"></div>
+  <div id="qte" hidden>
+   <div id="warning" aria-live="polite"></div>
+   <div id="defensePad">
+    <span id="timingHelp"></span>
+    <button id="parry" aria-label="교대 패링" title="교대 패링 · Space">
+     <span class="relief" id="relief"></span>
+     <span class="guardIcon" data-icon="shield"></span><strong id="blockLabel">교대 패링</strong><kbd>Space</kbd>
+    </button>
+    <button id="dodge" title="회피 · D 또는 Shift" aria-label="회피">
+     <svg class="icon" viewBox="0 0 48 48"><circle cx="30" cy="10" r="4" fill="currentColor"/><path d="M10 17h13l9 10 9-7M28 16l-9 13 10 5 1 9M18 29 6 40M4 24h9M7 9h12" stroke-width="3.5"/></svg>
+     <strong>회피</strong><kbd>D</kbd>
+    </button>
+   </div>
+  </div>
+  <div id="trainer" hidden>
+   <b id="trainingTitle">교대 연습</b><span id="trainingRecord"></span>
+   <button id="exitTraining" aria-label="연습 종료">연습 종료</button>
+  </div>
+  <div id="pauseOverlay" hidden><h2>일시 정지</h2><button class="primary" id="resume" data-icon="play">전투 계속</button></div>
+  <div id="end" hidden></div>
+  <div id="initial">전장 준비 중…</div>
+ </section>
+ <section id="console" aria-label="실시간 분석">
+  <div id="now"></div>
+  <div id="logs"><div class="loghead"><h2>전투 기록</h2><button id="history">전체 보기 <span>↗</span></button></div><div id="feed" aria-live="off"></div></div>
+ </section>
+ </div>
+ <div id="backdrop" hidden></div>
+ <aside id="panel" aria-label="전투 설정">
+  <div class="panel-title"><h2><span data-icon="settings"></span>전투 설정</h2><button id="rest" data-icon="reset">기본값</button><button class="iconbtn mobile" id="exitSettings" aria-label="설정 닫기" data-icon="close"></button></div>
+  <div id="tabs" class="seg"><button data-tab="team" aria-pressed="true">편성</button><button data-tab="tuning">능력치</button><button data-tab="rules">전투 규칙</button><button data-tab="timing">패링</button></div>
+  <div id="config"></div>
+  <footer><div id="changed" aria-live="polite"></div><div class="applyRow"><button id="applyLive" class="subtle" hidden>즉시 적용</button><button id="apply" class="primary" data-icon="reset">적용 후 재시작</button></div></footer>
+ </aside>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="modalhead"><h2 id="modalTitle"></h2><button class="iconbtn" id="dismiss" aria-label="닫기" data-icon="close"></button></div><div id="content"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>이 시뮬레이터는 JavaScript가 필요합니다.</noscript>
+<script src="images.js"></script><script src="battle.js"></script><script src="model.js"></script><script src="art.js"></script><script src="app.js"></script>
+</body>
+</html>
