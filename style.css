@@ -409,3 +409,37 @@ body:has(#qte:not([hidden]),#end:not([hidden])) #toast{display:none}
  .history-actions{flex-wrap:wrap;gap:6px}
  .history-actions button{flex:1 1 auto;width:auto}
 }
+/* 방어 방식 비교표 · 반복 비교 */
+#battleTools #auto em{color:#ffe3b0;font-size:.88em;font-weight:600;padding-left:.45em;border-left:1px solid #ffc76966}
+.batchOpen{margin-top:10px;min-height:38px;font-size:13px}
+.styleNote{margin:-4px 0 10px}
+.warnline{color:var(--gold);margin-bottom:8px}.warnline:empty{display:none}
+.spare{margin-top:10px}.spare summary{font-size:12px;color:var(--low);cursor:pointer;padding:4px 0 10px}
+.defense-compare,.batch-compare{margin:6px 0 20px;font-size:13px;line-height:1.4}
+.defense-compare th[scope=row],.batch-compare th[scope=row]{color:#b9c8d8;font-weight:500;text-align:left}
+.defense-compare thead th,.batch-compare thead th{color:#ffe2af;font-weight:700;border-bottom-color:#405368}
+.defense-compare td,.batch-compare td{color:#eef4fb}
+.defense-compare tbody tr:hover,.batch-compare tbody tr:hover{background:#ffffff08}
+#modal:has(.batch-view){width:min(680px,95vw)}
+.batch-view{line-height:1.6;font-variant-numeric:tabular-nums}
+.batch-form{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 16px;margin:14px 0 10px;font-size:13px}
+.batch-form #turnsRow{display:contents}.batch-form #turnsRow[hidden]{display:none}
+.batch-form .seg{max-width:260px}.batch-form .seg button{min-height:32px}
+.batch-form .seg button[aria-pressed=true]{color:#ffe0ad;background:#42372b}
+.batch-form input{width:130px;min-height:36px;text-align:left;padding:4px 10px}
+.batch-form :disabled{opacity:.55}
+.batch-actions button{flex:1}
+#batchProgress{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:13px;color:var(--low)}#batchProgress[hidden]{display:none}
+#batchBar{flex:1;min-width:0;height:8px;accent-color:var(--gold)}
+#batchStatus{margin:10px 0 4px;font-size:13px;color:#c2d0e1}#batchStatus:empty{display:none}
+#batchResult{overflow-x:auto}#batchResult>p{font-size:12px;color:var(--low)}
+@media(max-width:620px){
+ .defense-compare,.batch-compare{font-size:12px}
+ .defense-compare th,.defense-compare td,.batch-compare th,.batch-compare td{padding:8px 5px}
+ .batch-compare thead th{white-space:normal}
+ .rec-top>div{flex-wrap:wrap}
+ .batch-form{gap:10px 12px}
+}
+@media(max-width:740px){#battleTools #auto em{padding-left:.3em}}
+.ref-meta+.rec-caption{margin-top:16px}
+@media(max-width:620px){.batch-compare td{white-space:normal}}

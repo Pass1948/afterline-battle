@@ -7,37 +7,48 @@ const touch=()=>matchMedia('(max-width:1050px),(max-height:610px)').matches;
 
 const fields={
  hp:['최대 HP',500,5000,50,''],atk:['공격력',60,900,1,''],def:['방어력',0,500,1,''],spd:['속도',50,240,1,''],
- mobHp:['HP',25,400,5,'%'],mobAtk:['공격력',10,300,5,'%'],mobSpd:['속도',25,200,5,'%'],
- bossHp:['HP',25,500,5,'%'],bossAtk:['공격력',10,300,5,'%'],bossSpd:['속도',25,200,5,'%'],overdrive:['폭주 진입 HP',10,90,5,'%'],guard:['적 강인도',25,300,5,'%'],
+ mobHp:['HP',25,400,5,'%'],mobAtk:['공격력',10,300,5,'%'],mobSpd:['일반 적 속도',25,200,5,'%'],
+ bossHp:['HP',25,500,5,'%'],bossAtk:['공격력',10,300,5,'%'],bossSpd:['보스 속도',25,200,5,'%'],overdrive:['폭주 진입 HP',10,90,5,'%'],guard:['적 강인도',25,300,5,'%'],
  basic:['일반 공격 피해',25,300,5,'%'],skill:['스킬 피해',25,300,5,'%'],ult:['궁극기 피해',25,300,5,'%'],shields:['보호막량',0,250,5,'%'],heal:['치유량',0,250,5,'%'],boost:['윤슬 강화 평타 보너스',0,200,5,'%'],advance:['시온 행동 당김',0,100,1,'%'],delay:['이현 행동 지연',0,100,1,'%'],breakPush:['그로기 행동 지연',0,100,1,'%'],
  sp:['시작 스킬 포인트',0,5,1,''],energy:['시작 에너지',0,200,5,''],maxEnergy:['궁극기 필요 에너지',50,200,5,''],energyRate:['에너지 회복량',25,250,5,'%'],
  firstCycle:['첫 라운드 길이',80,300,5,'AV'],cycle:['이후 라운드 길이',50,250,5,'AV'],limit:['최대 라운드',1,50,1,''],
- parryMs:['성공 판정 폭',80,800,10,'ms'],tell:['공격 전조 시간',750,3000,50,'ms'],reward:['반격·실드·에너지 보상',25,250,5,'%'],assist:['자동 패링 확률',0,100,5,'%'],shieldDef:['탱커 방어 강화 시 피해 감소',0,70,5,'%']
+ parryMs:['성공 판정 폭',80,800,10,'ms'],tell:['공격 전조 시간',750,3000,50,'ms'],reward:['반격·실드·에너지 보상 배율',25,250,5,'%'],assist:['자동 패링 확률',0,100,5,'%'],shieldDef:['탱커 방어 강화 시 피해 감소',0,70,5,'%']
 };
 const parryStyles={
  cross:{name:'금빛 십자',hint:'적 앞에 금빛 십자가 나타날 때 누르세요.'},
  ring:{name:'수축 원',hint:'작아지는 원이 기준 띠에 겹칠 때 누르세요.'},
  blink:{name:'색 전환',hint:'주황색 게이지가 청백색으로 바뀌고 패링 버튼이 빛날 때 누르세요.'}
 };
+const defenses={none:'패링 안 함',chance:'확률',always:'항상'};
 const assistValue=value=>clamp(Math.round(value/fields.assist[3])*fields.assist[3],0,100);
 let state=defaults(),draft,tab='team',editing='yun',b,scene,rendered=-1,sound=false,audio,toastJob,modalPause=false,drawerPause=false,pausedByHide=false;
 const safeRead=k=>{try{return localStorage.getItem('afterline.3.'+k)}catch{}};
 function save(k,s){try{localStorage.setItem('afterline.3.'+k,s)}catch{}}
 sound=safeRead('fx')!=='off';
-function readSettings(){
+// Saved settings from any version become a complete, in-range config. Broken input falls back to the defaults.
+function restore(saved){
+ const out=defaults();
  try{
-  const st=JSON.parse(safeRead('config')||'null');if(!st||st.version!==3)return;
-  const cfg=st.cfg;
+  if(!saved||saved.version!==3)return out;
+  const cfg=Flow.normalize(saved.cfg);
   for(const [k,a] of Object.entries(fields)){
-   if(['hp','atk','def','spd'].includes(k)){for(let key of roles)if(Number.isFinite(cfg.heroes[key][k]))state.heroes[key][k]=clamp(cfg.heroes[key][k],a[1],a[2])}
-   else if(Number.isFinite(cfg[k]))state[k]=clamp(cfg[k],a[1],a[2])
+   if(['hp','atk','def','spd'].includes(k)){for(let key of roles)if(Number.isFinite(cfg.heroes?.[key]?.[k]))out.heroes[key][k]=clamp(cfg.heroes[key][k],a[1],a[2])}
+   else if(Number.isFinite(cfg[k]))out[k]=clamp(cfg[k],a[1],a[2])
   }
-  state.assist=assistValue(state.assist);
-  state.parryStyle=typeof cfg.parryStyle==='string'&&Object.hasOwn(parryStyles,cfg.parryStyle)?cfg.parryStyle:'cross';
-  state.count=cfg.count===4?4:3;state.flex=roles.slice(3).includes(cfg.flex)?cfg.flex:'lee';state.boss=!!cfg.boss;
-  state.first=['blade','mix','close','ranged'].includes(cfg.first)?cfg.first:'blade';state.mobs=clamp(Math.round(+cfg.mobs||0),state.boss?0:1,4);
- }catch{state=defaults()}
+  // Before the defense option existed, 0% meant "off". Keep a usable chance for when it is chosen later.
+  if(!Object.hasOwn(defenses,saved.cfg.defense)&&out.assist<=0)out.assist=defaults().assist;
+  out.assist=assistValue(out.assist);
+  out.defense=cfg.defense;out.rewards=cfg.rewards;
+  out.parryStyle=cfg.parryStyle;
+  out.count=cfg.count===4?4:3;out.flex=roles.slice(3).includes(cfg.flex)?cfg.flex:'lee';out.boss=!!cfg.boss;
+  out.first=['blade','mix','close','ranged'].includes(cfg.first)?cfg.first:'blade';out.mobs=clamp(Math.round(+cfg.mobs||0),out.boss?0:1,4);
+  return out
+ }catch{return defaults()}
 }
+function readSettings(){
+ try{state=restore(JSON.parse(safeRead('config')||'null'))}catch{state=defaults()}
+}
+globalThis.AfterlineApp={restore,missReason};
 readSettings();draft=clone(state);
 function toast(s){clearTimeout(toastJob);$('toast').textContent=s;$('toast').hidden=false;toastJob=setTimeout(()=>$('toast').hidden=true,1550)}
 // Procedural sound: a short cue, a layered metallic strike and a separate evasive whoosh.
@@ -124,8 +135,11 @@ function start(opts={}){
  if(ready)journal.watch(b,scene.mode);
  $('pops').replaceChildren();$('end').hidden=true;scene.reset();buildField();paintUI();updateControls();updateDirty()
 }
+const defenseText=c=>c.defense==='chance'?'패링 '+c.assist+'%':c.defense==='always'?'패링 항상':'패링 안 함';
 function updateControls(){
- press($('auto'),b.auto);press($('speed'),b.speed===2);
+ press($('auto'),b.auto);
+ $('auto').innerHTML=icon('auto')+'자동'+(b.auto&&!practice?'<em>'+defenseText(b.cfg)+'</em>':'');
+ $('auto').title='자동 전투 (A) · '+defenseText(b.cfg);press($('speed'),b.speed===2);
  $('speed').innerHTML=icon('fast')+b.speed+'×';
  $('pause').innerHTML=icon(b.paused?'play':'pause');$('pause').title=b.paused?'계속 (P)':'일시 정지 (P)';$('pause').setAttribute('aria-label',$('pause').title);
  $('pauseOverlay').hidden=!b.paused||!!b.done||$('modal').open||document.body.classList.contains('show-panel')
@@ -139,7 +153,7 @@ function setView(n){
 }
 function control(c){
  if(practice&&c!=='pause')return;
- if(c==='auto'){b.auto=!b.auto;track(b.auto);if(b.phase==='choice')b.time=0;toast(b.auto?'자동 전투 · 패링은 직접 개입 가능':'수동 전투');b.version++;updateControls()}
+ if(c==='auto'){b.auto=!b.auto;track(b.auto);if(b.phase==='choice')b.time=0;toast(b.auto?'자동 전투 · '+defenseText(b.cfg)+' · 직접 입력 우선':'수동 전투');b.version++;updateControls()}
  if(c==='speed'){b.speed=b.speed===2?1:2;track();updateControls();toast(b.speed+'배속 · 패링 판정 시간 유지')}
  if(c==='pause')pause();
  if(c==='basic'||c==='skill'){
@@ -150,7 +164,7 @@ function control(c){
 function requestUlt(a){
  if(practice)return;
  if(!alive(a))return;
- if(b.ultimate(a))track(true);else{if(a.queued)toast(a.name+'의 궁극기가 이미 대기 중입니다.');else if(!b.paused)toast(a.ult+' · 에너지 '+a.energy+'/'+b.cfg.maxEnergy)}
+ if(b.ultimate(a)){if(b.auto)b.touched=true;track(true)}else{if(a.queued)toast(a.name+'의 궁극기가 이미 대기 중입니다.');else if(!b.paused)toast(a.ult+' · 에너지 '+a.energy+'/'+b.cfg.maxEnergy)}
 }
 function buffHTML(u){
  return Object.entries(u.buffs).map(([k,v])=>'<i class="'+(u.ally?'':'bad')+'">'+statusNames[k]+(k==='break'||k==='evade'?'':k==='shield'?' '+u.shield:' '+v.n)+'</i>').join('')
@@ -229,7 +243,7 @@ function paintUI(){
  if(!pad.hidden)paintQte();
  else if(pad.className){pad.dataset.stamp='';pad.className='';painted=-Infinity}
 }
-function missReason(q){return q.attempt===null?'미입력':q.attempt<q.from?'너무 빠름':'너무 늦음'}
+function missReason(q){return q.attempt===null?({chanceFails:'확률 실패',skipped:'패링 안 함'})[q.verdict]||'미입력':q.attempt<q.from?'너무 빠름':'너무 늦음'}
 function paintQte(){
  const el=$('qte'),f=b.current;
  if(!f)return;
@@ -258,10 +272,11 @@ function defend(method='block'){
  unlockFX();const ok=b.parry(false,method);
  paintUI();paintQte();scene.draw(0);return ok
 }
-function range(k){
- const [title,min,max,step,unit]=fields[k];const item=Object.hasOwn(draft.heroes[editing],k),v=item?draft.heroes[editing][k]:draft[k];
- const atts='min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'" data-param="'+k+'"';
- return '<div class="range"><label for="val-'+k+'">'+title+'</label><span><input id="val-'+k+'" type="number" inputmode="numeric" '+atts+'><small>'+unit+'</small></span><input type="range" '+atts+' aria-label="'+title+'" style="--v:'+((v-min)*100/(max-min))+'%"></div>'
+function range(k,unit){
+ const [title,min,max,step,mark]=fields[k],own=Object.hasOwn(draft.heroes[editing],k),who=own?(typeof unit==='string'?unit:editing):'';
+ const v=own?draft.heroes[who][k]:draft[k],id='val-'+k+(who?'-'+who:''),name=typeof unit==='string'?units[unit].name+' '+title:title;
+ const atts='min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'" data-param="'+k+'"'+(who?' data-unit="'+who+'"':'');
+ return '<div class="range"><label for="'+id+'">'+name+'</label><span><input id="'+id+'" type="number" inputmode="numeric" '+atts+'><small>'+mark+'</small></span><input type="range" '+atts+' aria-label="'+name+'" style="--v:'+((v-min)*100/(max-min))+'%"></div>'
 }
 function chooseList(id,options,v,disabled=false){
  return '<select id="'+id+'" '+(disabled?'disabled':'')+'>'+options.map(([val,label])=>'<option value="'+val+'" '+(String(val)===String(v)?'selected':'')+'>'+label+'</option>').join('')+'</select>'
@@ -269,12 +284,14 @@ function chooseList(id,options,v,disabled=false){
 function group(title,html,sub=''){return '<section class="group"><h3>'+title+'<span class="sub">'+sub+'</span></h3>'+html+'</section>'}
 function line(name,control,id=''){return '<div class="line"><label '+(id?'for="'+id+'"':'')+'>'+name+'</label>'+control+'</div>'}
 function pill(id,opts,v){return '<div class="seg">'+opts.map(([k,label])=>'<button data-'+id+'="'+k+'" aria-pressed="'+String(k==v)+'">'+label+'</button>').join('')+'</div>'}
-function ranges(...keys){return keys.map(range).join('')}
+function ranges(...keys){return keys.map(k=>range(k)).join('')}
+function toggle(id,label,on){return '<button id="'+id+'" class="toggle" aria-label="'+label+'" aria-pressed="'+String(!!on)+'"></button>'}
 function parryOptions(style){
  const options=Object.entries(parryStyles).map(([id,choice])=>
   '<button data-parry-style="'+id+'" aria-pressed="'+(style===id)+'" aria-describedby="styleHint"><i aria-hidden="true"></i>'+choice.name+'</button>').join('');
  return '<div class="seg parryStyles" role="group" aria-label="패링 신호 방식">'+options+'</div>'+
   '<p class="fineprint" id="styleHint" aria-live="polite">'+parryStyles[style].hint+'</p>'+
+  '<p class="fineprint styleNote">자동 전투에서는 세 연출의 결과가 같습니다. 연출은 수동으로 비교하세요.</p>'+
   '<div class="parryActions"><button class="subtle" id="practice">'+icon('shield')+'패링 연습</button>'+
   '<button class="subtle" id="compareParry">'+icon('log')+'전투 기록 비교</button></div>'
 }
@@ -294,19 +311,26 @@ function config(keep=false){
   line('일반 적 구성',chooseList('first',[['blade','근접 우선'],['mix','원거리 우선'],['close','파수체만'],['ranged','포격체만']],c.first,!c.mobs),'first')+
   line('보스 추가','<button id="bossSwitch" class="toggle" aria-label="균열 집행자 추가" aria-pressed="'+String(c.boss)+'"></button>','bossSwitch')+
   '<div class="formation">'+foes.map(k=>'<button data-profile="'+k+'" title="'+units[k].name+' 패턴" aria-label="'+units[k].name+' 정보">'+thumb(k)+'</button>').join('')+'<span class="sub">총 '+foes.length+'기</span></div><p class="fineprint">'+(c.boss?(preset==='hard'?'적 화력과 체력 강화 · ':preset==='raid'?'보스 HP 290% · ':'')+'집행자 HP '+c.overdrive+'% 이하면 폭주합니다.':'일반 적을 모두 처치하면 승리합니다.')+'</p>');
-  txt+=group('시작 자원',ranges('sp','energy'));
- }else if(tab==='tuning'){
-  txt+=group('아군 개별 능력치','<div class="inline-group">'+thumb(editing)+chooseList('editUnit',roles.map(k=>[k,units[k].name+' · '+units[k].role]),editing)+'</div><div style="margin-top:14px">'+ranges('hp','atk','def','spd')+'</div>');
-  txt+=group('일반 적 배율',ranges('mobHp','mobAtk','mobSpd'))+group('보스 배율',ranges('bossHp','bossAtk','bossSpd','overdrive'));
- }else if(tab==='rules'){
-  txt+=group('피해와 회복',ranges('basic','skill','ult','shields','heal'));
-  txt+=group('역할별 기술',ranges('boost','advance','delay','shieldDef'));
-  txt+=group('그로기',ranges('guard','breakPush'))+group('궁극기',ranges('maxEnergy','energyRate'))+group('라운드',ranges('firstCycle','cycle','limit'));
+ }else if(tab==='turn'){
+  const spare=roles.filter(k=>!team.includes(k));
+  txt+=group('아군 속도',team.map(k=>range('spd',k)).join('')+(spare.length?'<details class="spare"><summary>편성하지 않은 아군</summary>'+spare.map(k=>range('spd',k)).join('')+'</details>':''),'10,000 ÷ 속도 = 턴 간격(AV)');
+  txt+=group('적 속도',ranges('mobSpd','bossSpd'),'기본 속도 대비');
+  txt+=group('행동 당김과 지연',ranges('advance','delay','breakPush'),'기본 거리 대비');
+  txt+=group('라운드',ranges('firstCycle','cycle','limit'));
+ }else if(tab==='temp'){
+  txt+='<div class="boxhint"><strong>확정 전 임시값</strong><br>캐릭터 능력치와 기술 수치는 턴과 패링을 검토하기 위한 값입니다.</div>';
+  txt+=group('아군 개별 능력치','<div class="inline-group">'+thumb(editing)+chooseList('editUnit',roles.map(k=>[k,units[k].name+' · '+units[k].role]),editing)+'</div><div style="margin-top:14px">'+ranges('hp','atk','def')+'</div>');
+  txt+=group('일반 적 배율',ranges('mobHp','mobAtk'))+group('보스 배율',ranges('bossHp','bossAtk','overdrive'))+group('그로기',ranges('guard'));
+  txt+=group('피해와 회복',ranges('basic','skill','ult','shields','heal','boost'));
+  txt+=group('패링 보상 수치',ranges('reward','shieldDef')+(c.rewards?'':'<p class="fineprint">패링 탭에서 패링 보상을 꺼 두어 지금은 적용되지 않습니다.</p>'));
+  txt+=group('궁극기',ranges('maxEnergy','energyRate'))+group('시작 자원',ranges('sp','energy'));
  }else{
-  txt+=group('패링 신호 방식',parryOptions(c.parryStyle),'연습에 바로 적용');
-  txt+=group('패링 판정',ranges('tell','parryMs','reward')+'<div id="windowInfo" class="boxhint"></div><p class="fineprint">공격받는 아군이 직접 막습니다. 신호 방식과 배속을 바꿔도 판정 시간은 같습니다.</p>');
-  txt+=group('자동 전투 보조',range('assist')+'<p class="fineprint">자동 전투에서만 적용됩니다. 0%는 직접 입력만 허용하고 100%는 모든 패링 기회에 자동으로 입력합니다. 먼저 누른 패링이나 회피가 우선합니다.</p>');
-  txt+=group('역할별 성공 효과','<p class="fineprint">딜러 · 반격, 에너지, 강인도 감소<br>지원 · 팀 에너지, 1회 확정 회피<br>탱커 · 팀 보호막, 방어 강화</p>');
+  txt+=group('방어 방식','<div role="group" aria-label="자동 전투 방어 방식">'+pill('defense',Object.entries(defenses),c.defense)+'</div>'+(c.defense==='chance'?range('assist'):'')+
+   '<p class="fineprint">자동 전투에서만 작동합니다. 직접 누른 패링이나 회피가 우선합니다.</p><button class="subtle batchOpen" id="openBatch">'+icon('fast')+'세 방식 반복 비교</button>','자동 전투');
+  txt+=group('패링 보상',line('성공 시 역할 보상',toggle('rewardSwitch','패링 보상',c.rewards),'rewardSwitch')+
+   '<p class="fineprint">'+(c.rewards?'딜러 · 반격, 에너지, 강인도 감소<br>지원 · 팀 에너지, 1회 확정 회피<br>탱커 · 팀 보호막, 방어 강화':'패링에 성공하면 피해만 0이 됩니다. 임시 보상 수치의 영향을 빼고 비교할 수 있습니다.')+'</p>');
+  txt+=group('패링 연출',parryOptions(c.parryStyle),'연습에 바로 적용');
+  txt+=group('패링 판정',ranges('tell','parryMs')+'<div id="windowInfo" class="boxhint"></div><p id="windowClip" class="fineprint warnline" role="status"></p><p class="fineprint">공격받는 아군이 직접 막습니다. 연출과 배속을 바꿔도 판정 시간은 같습니다.</p>');
  }
  host.innerHTML=txt;host.scrollTop=keep?old:0;updateDirty()
 }
@@ -316,15 +340,19 @@ function updateDirty(){
  $('changed').classList.toggle('dirty',diff);$('changed').textContent=diff?(live?'즉시 적용 시 HP 비율과 남은 거리를 유지합니다.':draft.parryStyle!==state.parryStyle?'선택한 신호는 재시작 후 전투에 적용됩니다.':'편성·시작 조건은 재시작 후 적용됩니다.'): '현재 구성  ·  아군 '+state.count+'명  /  적 '+(state.mobs+(state.boss?1:0))+'기';
  if($('windowInfo')){
   let widths=[0,1,2].map(level=>{let w=Flow.windowFor(draft,level);return Math.round(w.to-w.from)});
+  // The span is cut when it would run past the end of a short wind-up.
+  const cutoff=['일반','보스','폭주'].filter((_,level)=>{const w=Flow.windowFor(draft,level);return w.to-w.from<w.span-.5});
+  const clip=cutoff.length?'전조가 짧아 판정 폭이 잘립니다: '+cutoff.join(' · ')+'. 전조 시간을 늘리거나 판정 폭을 줄이세요.':'';
+  if($('windowClip').textContent!==clip)$('windowClip').textContent=clip;
   $('windowInfo').innerHTML='<strong>실제 성공 구간</strong><br>일반 '+widths[0]+'ms · 보스 '+widths[1]+'ms · 폭주 '+widths[2]+'ms'
  }
 }
 function setField(el,final=false){
  const k=el.dataset.param;if(!k)return;
- const [,min,max,step]=fields[k];let target=Object.hasOwn(draft.heroes[editing],k)?draft.heroes[editing]:draft;
+ const [,min,max,step]=fields[k];let target=el.dataset.unit?draft.heroes[el.dataset.unit]:draft;
  if(el.value===''&&!final)return;let v=el.value===''?target[k]:Number(el.value);if(!Number.isFinite(v))return;
  v=k==='assist'?assistValue(v):clamp(Math.round(v),min,max);target[k]=v;
- let rng=el.closest('.range').querySelector('[type=range]');rng.value=v;rng.style.setProperty('--v',(v-min)*100/(max-min)+'%');if(final||el.type==='range')$('val-'+k).value=v;
+ let rng=el.closest('.range').querySelector('[type=range]');rng.value=v;rng.style.setProperty('--v',(v-min)*100/(max-min)+'%');if(final||el.type==='range')el.closest('.range').querySelector('[type=number]').value=v;
  updateDirty()
 }
 function stats(){
@@ -336,6 +364,7 @@ function showOutcome(){
  $('end').hidden=false;$('end').innerHTML='<h2 class="'+(b.done==='win'?'':'lose')+'">'+title+'</h2>'+AfterlineRecords.resultLine(journal,rec)+'<div class="summary"><span>라운드<b>'+b.round+'</b></span><span>소비 AV<b>'+b.clock.toFixed(1)+'</b></span><span>패링 / 회피<b>'+c.parries+' / '+c.dodges+'</b></span><span>그로기<b>'+c.breaks+'</b></span></div>'+stats()+'<div class="flex"><button class="subtle" data-result="compare">기록 비교</button><button class="subtle" data-result="log">분석 기록</button><button class="primary" data-result="redo">다시 전투</button><button class="subtle mobile" data-result="settings">설정</button></div>'
 }
 function dialog(title,txt){
+ batchJob?.abort();
  if(!$('modal').open){modalPause=!b.paused;if(!b.done)pause(true)}
  $('modalTitle').textContent=title;$('content').innerHTML=txt;if(!$('modal').open)$('modal').showModal();$('content').scrollTop=0;updateControls()
 }
@@ -370,11 +399,65 @@ function inspectFrame(time){
 }
 
 function how(){
- dialog('전투 가이드','<div class="rules"><h3>차례와 조작</h3><p>적을 탭하고 일반 공격 또는 스킬을 누르세요. 현재 행동 중인 아군 뒤에서 적진을 봅니다. 피격 시에는 공격 대상, 지원 기술 시전 시에는 아군을 중심으로 전환합니다. 3D에서는 전장의 빈 곳을 좌우로 드래그해 돌려 보고 3D 버튼을 다시 눌러 복원하세요. 일반 공격으로 SP를 얻고 스킬로 1점을 씁니다. 시온과 다온의 차례에는 왼쪽에 보이는 동료 또는 아래쪽 초상화를 눌러 지원 대상을 정합니다.</p><p>초상화 옆 원이 다 차면 궁극기를 예약할 수 있습니다. 적의 강공격 도중 예약한 궁극기는 진행 중인 공격을 처리한 뒤 발동합니다. 추가 공격·반격은 먼저, 나머지 개입은 예약 순서로 처리합니다.</p><h3>패링과 방어</h3><p>적의 강공격을 받는 아군이 직접 방어합니다. 패링(Space)에 성공하면 피해를 막고 자신의 역할 보상을 받습니다. 회피(D 또는 Shift)는 피해만 막습니다. 한 공격에 한 번만 입력할 수 있습니다. 빨간 예고선의 광선·미사일·속검은 패링할 수 없습니다.</p><p>설정의 패링 탭에서 신호를 선택하세요. 금빛 십자가 뜨거나, 줄어드는 원이 기준 띠에 겹치거나, 게이지가 청백색으로 변하며 패링 버튼이 빛나는 순간이 입력 시점입니다. 신호 방식은 연습에 바로 반영되고 본 전투에서는 설정을 적용한 뒤 재시작할 때 바뀝니다.</p><h3>행동 수치와 그로기</h3><p>남은 거리 ÷ 속도가 작은 순으로 행동합니다. 기본 거리는 10,000이고 당김·지연은 기본 거리의 비율입니다. 행동바는 현재 속도의 예상치이므로 강인도 파괴나 스킬로 바뀝니다. 강인도가 0이 되면 적이 지연되고 다음 턴까지 받는 피해가 40% 늘어납니다.</p><h3>자동과 조작키</h3><p>자동 전투 중에도 패링과 궁극기 예약이 가능합니다. 설정에서 자동 패링을 따로 조절하세요. 아군의 턴에서 직접 공격하면 자동이 해제됩니다. 설정의 편성 탭에서 아군이나 적의 초상화를 누르면 2D와 3D를 나란히 보고 기술을 확인할 수 있습니다.</p><p>Q 일반 공격　E 스킬　1~4 궁극기　Space 패링　D / Shift 회피<br>← → 적 변경　A 자동　X 배속　P 정지　Esc 닫기</p><h3>설정과 기록</h3><p>편성 변경이나 시작 자원은 새 전투에 적용합니다. 수치만 바꾸면 즉시 적용으로 남은 거리와 HP·강인도 비율을 유지할 수 있습니다. 진행 중인 패링 시간은 다음 공격부터, 라운드 길이는 다음 경계부터 바뀝니다. 왼쪽 순서표를 누르면 현재 AV를 비교할 수 있습니다. 전투 기록 전체 보기에서 CSV를 저장할 수 있습니다. 전투 중 나가기 전 필요한 기록을 저장하세요.</p></div>')
+ dialog('전투 가이드','<div class="rules"><h3>차례와 조작</h3><p>적을 탭하고 일반 공격 또는 스킬을 누르세요. 현재 행동 중인 아군 뒤에서 적진을 봅니다. 피격 시에는 공격 대상, 지원 기술 시전 시에는 아군을 중심으로 전환합니다. 3D에서는 전장의 빈 곳을 좌우로 드래그해 돌려 보고 3D 버튼을 다시 눌러 복원하세요. 일반 공격으로 SP를 얻고 스킬로 1점을 씁니다. 시온과 다온의 차례에는 왼쪽에 보이는 동료 또는 아래쪽 초상화를 눌러 지원 대상을 정합니다.</p><p>초상화 옆 원이 다 차면 궁극기를 예약할 수 있습니다. 적의 강공격 도중 예약한 궁극기는 진행 중인 공격을 처리한 뒤 발동합니다. 추가 공격·반격은 먼저, 나머지 개입은 예약 순서로 처리합니다.</p><h3>패링과 방어</h3><p>적의 강공격을 받는 아군이 직접 방어합니다. 패링(Space)에 성공하면 피해를 막고 자신의 역할 보상을 받습니다. 패링 보상을 끄면 피해만 막습니다. 회피(D 또는 Shift)는 피해만 막습니다. 한 공격에 한 번만 입력할 수 있습니다. 빨간 예고선의 광선·미사일·속검은 패링할 수 없습니다.</p><p>설정의 패링 탭에서 연출을 선택하세요. 금빛 십자가 뜨거나, 줄어드는 원이 기준 띠에 겹치거나, 게이지가 청백색으로 변하며 패링 버튼이 빛나는 순간이 입력 시점입니다. 연출은 연습에 바로 반영되고 본 전투에서는 설정을 적용한 뒤 재시작할 때 바뀝니다. 자동 전투에서는 세 연출의 결과가 같으므로 수동으로 비교하세요.</p><h3>행동 수치와 그로기</h3><p>남은 거리 ÷ 속도가 작은 순으로 행동합니다. 기본 거리는 10,000이고 당김·지연은 기본 거리의 비율입니다. 행동바는 현재 속도의 예상치이므로 강인도 파괴나 스킬로 바뀝니다. 강인도가 0이 되면 적이 지연되고 다음 턴까지 받는 피해가 40% 늘어납니다.</p><h3>자동과 조작키</h3><p>자동 전투 중에도 패링과 궁극기 예약이 가능합니다. 자동으로 패링할지는 패링 탭의 방어 방식(패링 안 함 / 확률 / 항상)으로 정합니다. 방어 방식은 자동 전투에서만 작동하고, 직접 누른 입력이 우선합니다. 아군의 턴에서 직접 공격하면 자동이 해제됩니다. 설정의 편성 탭에서 아군이나 적의 초상화를 누르면 2D와 3D를 나란히 보고 기술을 확인할 수 있습니다.</p><p>Q 일반 공격　E 스킬　1~4 궁극기　Space 패링　D / Shift 회피<br>← → 적 변경　A 자동　X 배속　P 정지　Esc 닫기</p><h3>방어 방식 비교</h3><p>막지 못했을 때 ‘패링 안 함’은 방어 방식에 따라 누르지 않은 것, ‘확률 실패’는 확률 판정에 실패한 것, ‘미입력’은 직접 누르지 않은 것입니다. 패링 탭이나 전투 기록 비교의 반복 비교를 쓰면 세 방식을 여러 판 계산해 시간과 턴을 비교할 수 있습니다.</p><h3>설정과 기록</h3><p>턴 탭은 속도와 라운드, 패링 탭은 방어와 판정, 임시 수치 탭은 확정 전 능력치를 다룹니다. 편성 변경이나 시작 자원은 새 전투에 적용합니다. 수치만 바꾸면 즉시 적용으로 남은 거리와 HP·강인도 비율을 유지할 수 있습니다. 진행 중인 패링 시간은 다음 공격부터, 라운드 길이는 다음 경계부터 바뀝니다. 왼쪽 순서표를 누르면 현재 AV를 비교할 수 있습니다. 전투 기록 전체 보기에서 CSV를 저장할 수 있습니다. 전투 중 나가기 전 필요한 기록을 저장하세요.</p></div>')
+}
+let batchJob=null;
+const batchForm={mode:'complete',runs:100,turns:30,speed:1,seed:1};
+// Runs on a copy of the settings being edited. The visible battle and its records are never touched.
+function openBatch(){
+ const f=batchForm,number=(id,label,min,max)=>'<label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" inputmode="numeric" min="'+min+'" max="'+max+'" step="1" value="'+f[id.slice(5).toLowerCase()]+'">';
+ const choice=(id,label,opts,v)=>'<span id="'+id+'Label">'+label+'</span><div role="group" aria-labelledby="'+id+'Label">'+pill(id,opts,v)+'</div>';
+ dialog('반복 비교','<section class="batch-view"><p>편집 중인 설정으로 패링 안 함 · 확률 · 항상을 화면 없이 계산합니다. 진행 중인 전투와 기록은 바뀌지 않습니다.</p>'+
+  '<div class="batch-form">'+choice('batchmode','방식',[['complete','실제 완료'],['bench','턴 고정']],f.mode)+
+  number('batchRuns','확률 판수',1,1000)+'<div id="turnsRow">'+number('batchTurns','턴 수',1,200)+'</div>'+
+  choice('batchspeed','배속',[[1,'1×'],[2,'2×']],f.speed)+number('batchSeed','난수',0,4294967295)+'</div>'+
+  '<p class="fineprint" id="batchHint"></p><p class="boxhint">확률 패링 <strong>'+draft.assist+'%</strong> · 패링 보상 <strong>'+(draft.rewards?'켜짐':'꺼짐')+'</strong><br>확률은 패링 탭의 방어 방식에서 ‘확률’을 고르면 바꿀 수 있습니다. 안 함과 항상은 결과가 정해져 있어 한 판만 계산합니다.</p>'+
+  '<div class="flex batch-actions"><button class="primary" id="batchRun">비교 실행</button><button class="subtle" id="batchCancel" hidden>취소</button><button class="subtle" id="batchCSV" disabled>'+icon('download')+'CSV 받기</button></div>'+
+  '<div id="batchProgress" hidden><progress id="batchBar" max="1" value="0" aria-label="반복 비교 진행률"></progress><span id="batchCount"></span></div>'+
+  '<p id="batchStatus" role="status"></p><div id="batchResult" role="region" aria-label="반복 비교 결과" tabindex="0" hidden></div></section>');
+ const host=$('content');let result=null;
+ const reflect=()=>{
+  $('turnsRow').hidden=f.mode!=='bench';
+  $('batchHint').textContent=f.mode==='bench'?'HP가 줄지 않는 상태로 같은 턴 수를 진행합니다.'+(draft.rewards?' 패링 시간만 비교하려면 패링 보상을 끄세요.':''):'승패가 날 때까지 진행합니다. 시간은 승리한 판의 중앙값입니다.';
+  for(const el of many('[data-batchmode]',host))press(el,el.dataset.batchmode===f.mode);
+  for(const el of many('[data-batchspeed]',host))press(el,+el.dataset.batchspeed===f.speed)
+ };
+ const read=()=>{for(const [id,k] of [['batchRuns','runs'],['batchTurns','turns'],['batchSeed','seed']]){
+  const el=$(id);if(el.value!==''&&Number.isFinite(+el.value))f[k]=clamp(Math.round(+el.value),+el.min,+el.max);el.value=f[k]
+ }};
+ const busy=on=>{
+  $('batchRun').hidden=on;$('batchCancel').hidden=!on;$('batchProgress').hidden=!on;$('batchCSV').disabled=on||!result;
+  for(const el of many('.batch-form button,.batch-form input',host))el.disabled=on
+ };
+ for(const el of many('[data-batchmode]',host))el.onclick=()=>{f.mode=el.dataset.batchmode;reflect()};
+ for(const el of many('[data-batchspeed]',host))el.onclick=()=>{f.speed=+el.dataset.batchspeed;reflect()};
+ for(const el of many('.batch-form input',host))el.onchange=read;
+ $('batchCancel').onclick=()=>batchJob?.abort();
+ $('batchCSV').onclick=()=>{if(result)download('csv',AfterlineBatch.csv(result))};
+ $('batchRun').onclick=async()=>{
+  read();const job=batchJob=new AbortController(),view=$('batchResult'),live=()=>batchJob===job&&view.isConnected;
+  result=null;view.hidden=true;$('batchStatus').textContent='계산 중입니다.';$('batchBar').value=0;$('batchCount').textContent='';
+  busy(true);$('batchCancel').focus();let message;
+  try{
+   const done=await AfterlineBatch.run(clone(draft),{...f,signal:job.signal,onProgress:(n,total)=>{
+    if(live()){$('batchBar').max=total;$('batchBar').value=n;$('batchCount').textContent=n+' / '+total+'판'}
+   }});
+   if(!live())return;
+   result=done;message='계산을 마쳤습니다. '+(done.mode==='bench'?'턴 고정 '+done.turns+'턴':'실제 완료')+' · 확률 '+done.assist+'% '+done.runs+'판 · '+done.speed+'배속 · 난수 '+done.seed;
+   view.innerHTML=AfterlineBatch.view(done);view.hidden=false
+  }catch(e){
+   if(!live())return;
+   message=e.name==='AbortError'?'취소했습니다. 결과는 남기지 않았습니다.':'계산하지 못했습니다. '+e.message
+  }
+  batchJob=null;busy(false);$('batchStatus').textContent=message;if($('modal').open)$('batchRun').focus({preventScroll:true})
+ };
+ reflect()
 }
 function compareRuns(base=0,focus=false){
  dialog('전투 기록 비교',AfterlineRecords.comparison(journal,base));
  const select=$('compareBase');
+ ($('content').querySelector('.rec-top>div')||$('content').querySelector('.record-empty')).insertAdjacentHTML(select?'afterbegin':'beforeend','<button class="subtle" id="batchFromRecords">반복 비교</button>');
+ $('batchFromRecords').onclick=openBatch;
  if(!select)return;
  select.onchange=()=>compareRuns(+select.value,true);
  for(const el of many('[data-base]',$('content')))el.onclick=()=>compareRuns(+el.dataset.base,true);
@@ -387,7 +470,7 @@ function history(){
  dialog('전투 기록','<div class="statline"><span>누적 피해 <strong>'+nfmt(z.damage)+'</strong></span><span>패링 <strong>'+z.parries+'</strong></span><span>회피 <strong>'+z.dodges+'</strong></span><span>기회 <strong>'+z.windows+'</strong></span><span>그로기 <strong>'+z.breaks+'</strong></span></div><div style="overflow:auto;margin:12px 0">'+stats()+'</div><div class="flex history-actions"><button class="subtle" id="compareLog">기록 비교</button><button class="subtle" id="csv">'+icon('download')+'기록 CSV</button><button class="subtle" id="json">'+icon('download')+'설정과 결과 JSON</button></div><div class="history">'+[...b.log].reverse().map(lineItem).join('')+'</div>');
  $('compareLog').onclick=()=>compareRuns();
  $('csv').onclick=()=>download('csv','\ufeff라운드,AV,구분,내역\r\n'+b.log.map(v=>[v.round,v.av,v.kind,'"'+v.msg.replaceAll('"','""')+'"'].join(',')).join('\r\n'));
- $('json').onclick=()=>download('json',JSON.stringify({version:4,elapsedMs:journal.elapsed(b),record:journal.run?.entry||null,config:b.cfg,outcome:b.done||'진행 중',clock:b.clock,round:b.round,statistics:b.counters,settingsHistory:b.settingsHistory,units:b.all,events:b.log},null,2))
+ $('json').onclick=()=>download('json',JSON.stringify({version:4,elapsedMs:journal.elapsed(b),record:journal.run?.entry||null,seed:b.seed,spent:b.spent,config:b.cfg,outcome:b.done||'진행 중',clock:b.clock,round:b.round,statistics:b.counters,settingsHistory:b.settingsHistory,units:b.all,events:b.log},null,2))
 }
 function download(ext,body){
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:ext==='csv'?'text/csv;charset=utf-8':'application/json'}));a.download='잔향선_'+Date.now()+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
@@ -425,7 +508,7 @@ function openPractice(){
 }
 function newTrial(){
  const p=practice;
- const conf={...p.cfg,mobs:p.level===0?1:0,boss:p.level>0,first:'close',assist:0};
+ const conf={...p.cfg,mobs:p.level===0?1:0,boss:p.level>0,first:'close',defense:'none',rewards:true};
  b=new Battle(conf);b.done=null;b.log=[];b.queue=[];b.auto=false;b.speed=1;
  Object.keys(b.counters).forEach(k=>b.counters[k]=0);
  for(const u of b.all){u.turns=0;u.dist=10000}
@@ -494,7 +577,7 @@ function bind(){
  $('now').onclick=e=>{let btn=e.target.closest('[data-sheet]');if(btn)openUnit(btn.dataset.sheet)};
  $('history').onclick=history;$('help').onclick=how;$('openSettings').onclick=()=>drawer(true);$('exitSettings').onclick=$('backdrop').onclick=()=>drawer(false);
  $('dismiss').onclick=()=>$('modal').close();
- $('modal').addEventListener('close',()=>{inspector=null;if(modalPause&&!document.body.classList.contains('show-panel'))pause(false);modalPause=false;updateControls()});
+ $('modal').addEventListener('close',()=>{inspector=null;batchJob?.abort();if(modalPause&&!document.body.classList.contains('show-panel'))pause(false);modalPause=false;updateControls()});
  $('modal').onclick=e=>{if(e.target===$('modal')){let r=$('modal').getBoundingClientRect();if(e.clientX<r.x||e.clientX>r.right||e.clientY<r.y||e.clientY>r.bottom)$('modal').close()}};
  $('targets').onclick=e=>{let btn=e.target.closest('[data-id]');if(btn){b.choose(b.find(btn.dataset.id));tone(500,650,.08,.025)}};
  $('party').onclick=e=>{let el=e.target.closest('button');if(!el)return;const id=el.dataset.ult||el.dataset.hero,a=b.find(id);if(!a)return;
@@ -516,6 +599,9 @@ function bind(){
   }
   if(el.id==='compareParry')return compareRuns();
   if(el.id==='practice')return openPractice();
+  if(el.id==='openBatch')return openBatch();
+  if(d.defense&&Object.hasOwn(defenses,d.defense)){draft.defense=d.defense;config(true);$('config').querySelector('[data-defense="'+d.defense+'"]').focus({preventScroll:true});return}
+  if(el.id==='rewardSwitch'){draft.rewards=!draft.rewards;config(true);$('rewardSwitch').focus({preventScroll:true});return}
   if(d.profile)return openUnit(d.profile);
   if(d.preset){Object.assign(draft,Flow.presets[d.preset]);config(true);return}
   if(d.size)draft.count=Number(d.size);
@@ -536,7 +622,7 @@ function bind(){
   track();
   state=clone(draft);save('config',JSON.stringify({version:3,cfg:state}));
   if(document.body.classList.contains('show-panel'))drawer(false);
-  updateDirty();paintUI();toast('수치 반영 · 진행 중인 판정 시간은 유지')
+  updateDirty();updateControls();paintUI();toast('수치 반영 · 진행 중인 판정 시간은 유지')
  };
  $('apply').onclick=()=>{
   if(document.body.classList.contains('show-panel'))drawer(false);

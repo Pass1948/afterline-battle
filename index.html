@@ -100,7 +100,7 @@
  <div id="backdrop" hidden></div>
  <aside id="panel" aria-label="전투 설정">
   <div class="panel-title"><h2><span data-icon="settings"></span>전투 설정</h2><button id="rest" data-icon="reset">기본값</button><button class="iconbtn mobile" id="exitSettings" aria-label="설정 닫기" data-icon="close"></button></div>
-  <div id="tabs" class="seg"><button data-tab="team" aria-pressed="true">편성</button><button data-tab="tuning">능력치</button><button data-tab="rules">전투 규칙</button><button data-tab="timing">패링</button></div>
+  <div id="tabs" class="seg"><button data-tab="team" aria-pressed="true">편성</button><button data-tab="turn" aria-pressed="false">턴</button><button data-tab="timing" aria-pressed="false">패링</button><button data-tab="temp" aria-pressed="false">임시 수치</button></div>
   <div id="config"></div>
   <footer><div id="changed" aria-live="polite"></div><div class="applyRow"><button id="applyLive" class="subtle" hidden>즉시 적용</button><button id="apply" class="primary" data-icon="reset">적용 후 재시작</button></div></footer>
  </aside>
@@ -108,6 +108,6 @@
 <dialog id="modal" aria-labelledby="modalTitle"><div class="modalhead"><h2 id="modalTitle"></h2><button class="iconbtn" id="dismiss" aria-label="닫기" data-icon="close"></button></div><div id="content"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>이 시뮬레이터는 JavaScript가 필요합니다.</noscript>
-<script src="images.js"></script><script src="battle.js"></script><script src="model.js"></script><script src="art.js"></script><script src="records.js"></script><script src="app.js"></script>
+<script src="images.js"></script><script src="battle.js"></script><script src="model.js"></script><script src="art.js"></script><script src="records.js"></script><script src="batch.js"></script><script src="app.js"></script>
 </body>
 </html>
