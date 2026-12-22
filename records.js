@@ -165,7 +165,10 @@ function defenseTable(entries,ref){
  const pool=entries.filter(r=>r.auto&&!r.changes.length&&r.stats.offsetCount===0&&Object.hasOwn(defenses,r.config.defense)
   &&differences(r,ref).every(k=>free.includes(k)));
  const chance=ref.config.defense==='chance'?ref.config.assist:pool.find(r=>r.config.defense==='chance')?.config.assist;
- const groups=Object.keys(defenses).map(d=>pool.filter(r=>r.config.defense===d&&(d!=='chance'||r.config.assist===chance)));
+ const saved=Object.keys(defenses).map(d=>pool.filter(r=>r.config.defense===d&&(d!=='chance'||r.config.assist===chance)));
+ // Compare equal samples: the newest n runs of each mode, n being the smallest group.
+ const least=Math.min(...saved.map(rs=>rs.length)),groups=least?saved.map(rs=>rs.slice(0,least)):saved;
+ const note=least?'세 방식 모두 최근 '+least+'판씩 비교합니다.':'아직 판수가 맞지 않습니다. 세 방식을 같은 판수로 진행해 주세요.';
  const mid=(rs,f,show)=>{const m=median(rs.map(f).filter(validNum));return m===null?'—':show(m)};
  const wins=rs=>rs.filter(r=>r.result==='win');
  const count=v=>String(+v.toFixed(1));
@@ -184,7 +187,7 @@ function defenseTable(entries,ref){
  ];
  const heads=Object.values(defenses);
  if(validNum(chance))heads[1]+=' '+chance+'%';
- return '<div class="rec-caption"><strong>자동 전투 방어 방식 비교</strong><span>시간·턴·AV는 승리한 판의 중앙값입니다.</span></div>'+
+ return '<div class="rec-caption"><strong>자동 전투 방어 방식 비교</strong><span>'+note+' 시간·턴·AV는 승리한 판의 중앙값입니다.</span></div>'+
   '<table class="defense-compare"><thead><tr><th></th>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+
   lines.map(([label,cell])=>'<tr><th scope="row">'+label+'</th>'+groups.map(g=>'<td>'+cell(g)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
 }

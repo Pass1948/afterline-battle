@@ -42,7 +42,8 @@ async function run(cfg,{mode='complete',runs=100,turns=30,speed=1,seed=1,onProgr
  runs=int(runs,1,1000,100);turns=int(turns,1,200,30);speed=+speed===2?2:1;seed=Number(seed)>>>0;
  const base=Flow.normalize(cfg),assist=base.assist;
  const labels={none:'패링 안 함',chance:'확률 패링 '+assist+'%',always:'항상 패링'};
- const total=runs+2,cases=[];
+ // 세 방식 모두 같은 판수, 같은 순서의 시드로 진행한다.
+ const total=runs*KEYS.length,cases=[];
  let done=0,since=Date.now();
  const check=()=>{if(signal?.aborted)throw abortError()};
  const breathe=async()=>{
@@ -53,8 +54,8 @@ async function run(cfg,{mode='complete',runs=100,turns=30,speed=1,seed=1,onProgr
  // 호출한 쪽이 먼저 화면을 그릴 수 있게 한 번 양보한다.
  await pause();check();
  for(const key of KEYS){
-  const samples=[],count=key==='chance'?runs:1;
-  for(let i=0;i<count;i++){
+  const samples=[];
+  for(let i=0;i<runs;i++){
    const opts={seed:mix(seed,i)};
    if(mode==='bench')opts.bench={turns};
    const b=new Flow.Battle({...base,defense:key},()=>{},opts);

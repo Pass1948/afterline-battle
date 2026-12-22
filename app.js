@@ -409,9 +409,9 @@ function openBatch(){
  const choice=(id,label,opts,v)=>'<span id="'+id+'Label">'+label+'</span><div role="group" aria-labelledby="'+id+'Label">'+pill(id,opts,v)+'</div>';
  dialog('반복 비교','<section class="batch-view"><p>편집 중인 설정으로 패링 안 함 · 확률 · 항상을 화면 없이 계산합니다. 진행 중인 전투와 기록은 바뀌지 않습니다.</p>'+
   '<div class="batch-form">'+choice('batchmode','방식',[['complete','실제 완료'],['bench','턴 고정']],f.mode)+
-  number('batchRuns','확률 판수',1,1000)+'<div id="turnsRow">'+number('batchTurns','턴 수',1,200)+'</div>'+
+  number('batchRuns','방식별 판수',1,1000)+'<div id="turnsRow">'+number('batchTurns','턴 수',1,200)+'</div>'+
   choice('batchspeed','배속',[[1,'1×'],[2,'2×']],f.speed)+number('batchSeed','난수',0,4294967295)+'</div>'+
-  '<p class="fineprint" id="batchHint"></p><p class="boxhint">확률 패링 <strong>'+draft.assist+'%</strong> · 패링 보상 <strong>'+(draft.rewards?'켜짐':'꺼짐')+'</strong><br>확률은 패링 탭의 방어 방식에서 ‘확률’을 고르면 바꿀 수 있습니다. 안 함과 항상은 결과가 정해져 있어 한 판만 계산합니다.</p>'+
+  '<p class="fineprint" id="batchHint"></p><p class="boxhint">확률 패링 <strong>'+draft.assist+'%</strong> · 패링 보상 <strong>'+(draft.rewards?'켜짐':'꺼짐')+'</strong><br>확률은 패링 탭의 방어 방식에서 ‘확률’을 고르면 바꿀 수 있습니다. 세 방식 모두 같은 판수로 계산합니다. 안 함과 항상은 운의 영향이 없어 모든 판의 결과가 같습니다.</p>'+
   '<div class="flex batch-actions"><button class="primary" id="batchRun">비교 실행</button><button class="subtle" id="batchCancel" hidden>취소</button><button class="subtle" id="batchCSV" disabled>'+icon('download')+'CSV 받기</button></div>'+
   '<div id="batchProgress" hidden><progress id="batchBar" max="1" value="0" aria-label="반복 비교 진행률"></progress><span id="batchCount"></span></div>'+
   '<p id="batchStatus" role="status"></p><div id="batchResult" role="region" aria-label="반복 비교 결과" tabindex="0" hidden></div></section>');
@@ -443,7 +443,7 @@ function openBatch(){
     if(live()){$('batchBar').max=total;$('batchBar').value=n;$('batchCount').textContent=n+' / '+total+'판'}
    }});
    if(!live())return;
-   result=done;message='계산을 마쳤습니다. '+(done.mode==='bench'?'턴 고정 '+done.turns+'턴':'실제 완료')+' · 확률 '+done.assist+'% '+done.runs+'판 · '+done.speed+'배속 · 난수 '+done.seed;
+   result=done;message='계산을 마쳤습니다. '+(done.mode==='bench'?'턴 고정 '+done.turns+'턴':'실제 완료')+' · 방식별 '+done.runs+'판 · 확률 '+done.assist+'% · '+done.speed+'배속 · 난수 '+done.seed;
    view.innerHTML=AfterlineBatch.view(done);view.hidden=false
   }catch(e){
    if(!live())return;
