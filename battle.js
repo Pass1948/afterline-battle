@@ -19,6 +19,8 @@ const initial={
  basic:100,skill:100,ult:100,shields:100,heal:100,boost:75,advance:45,delay:22,
  breakPush:25,energyRate:100,shieldDef:30,parryMs:340,tell:1500,reward:100,defense:'none',assist:50,rewards:true,
  firstCycle:150,cycle:100,limit:20,maxEnergy:100,overdrive:50,
+ // 약점 규칙(가정): 켜면 약점 속성 공격·패링만 강인도를 깎는다.
+ weakRule:false,parryBreak:30,elements:{yun:'water',si:'wind',tae:'earth',lee:'dark',da:'light',ryu:'fire'},weakness:{blade:['water'],eye:['fire'],boss:['water']},
  heroes:Object.fromEntries(Object.entries(units).filter(([,s])=>s.role).map(([k,u])=>[k,{hp:u.hp,atk:u.atk,def:u.def,spd:u.spd}]))
 };
 const defaults=()=>JSON.parse(JSON.stringify(initial));
@@ -31,6 +33,10 @@ function normalize(cfg){
  if(!defenses.includes(copy.defense))copy.defense=!(copy.assist>0)?'none':copy.assist>=100?'always':'chance';
  if(!Number.isFinite(copy.assist))copy.assist=initial.assist;
  if(typeof copy.rewards!=='boolean')copy.rewards=true;
+ if(typeof copy.weakRule!=='boolean')copy.weakRule=false;
+ if(!Number.isFinite(copy.parryBreak))copy.parryBreak=initial.parryBreak;
+ if(!copy.elements)copy.elements=JSON.parse(JSON.stringify(initial.elements));
+ if(!copy.weakness)copy.weakness=JSON.parse(JSON.stringify(initial.weakness));
  return copy
 }
 const autoChance=cfg=>{const c=normalize(cfg);return c.defense==='none'?0:c.defense==='always'?100:clamp(c.assist,0,100)};
@@ -99,6 +105,15 @@ class Battle{
   this.rng=(this.rng+0x6D2B79F5)>>>0;let t=this.rng;
   t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);
   return ((t^t>>>14)>>>0)/4294967296
+ }
+ isWeak(h,t){return !!(h&&t&&(this.cfg.weakness[t.key]||[]).includes(this.cfg.elements[h.key]))}
+ // 강인도 감소와 그로기 진입을 한곳에서 처리한다.
+ breakGuard(t,br){
+  if(!alive(t)||t.ally||t.buffs.break||br<=0)return;
+  t.guard=Math.max(0,t.guard-round(br));if(!t.guard){
+   this.put(t,'break',1);this.move(t,-this.cfg.breakPush);this.counters.breaks++;
+   this.note('break',t.name+' 그로기 · 받는 피해 +40%');this.event('break',{a:t});
+  }
  }
  find(id){return this.all.find(x=>x.id===id)}
  living(allies){return (allies?this.heroes:this.foes).filter(alive)}
@@ -239,6 +254,7 @@ class Battle{
  }
  reward(h,enemy){
   if(!this.cfg.rewards)return;
+  if(this.cfg.weakRule&&this.isWeak(h,enemy)){this.counters.weakParries=(this.counters.weakParries||0)+1;this.breakGuard(enemy,this.cfg.parryBreak)}
   let m=this.cfg.reward/100;
   if(h.type==='deal'){this.give(h,24*m);this.push(h,'counter',enemy,'parry');this.note('parry','반격 예약 · 에너지 회복')}
   if(h.type==='support'){for(const a of this.living(true))this.give(a,17*m);this.put(h,'evade',1);this.note('parry','팀 에너지 회복 · 확정 회피 1회')}
@@ -258,12 +274,8 @@ class Battle{
   this.note(h.ally?'damage':'taken',t.name+'  −'+dmg+(block?'  (보호막 '+block+' 흡수)':''));
   if(!alive(t)){t.shield=0;t.buffs={};if(!t.ally)this.counters.kills++;this.note('fall',t.name+' 전투 불능');this.event('fall',{a:t});if(this.selected===t)this.target();return}
   if(!t.ally){
-   if(!t.buffs.break&&br>0){
-    t.guard=Math.max(0,t.guard-round(br));if(!t.guard){
-     this.put(t,'break',1);this.move(t,-this.cfg.breakPush);this.counters.breaks++;
-     this.note('break',t.name+' 그로기 · 받는 피해 +40%');this.event('break',{a:t});
-    }
-   }
+   if(this.cfg.weakRule&&!this.isWeak(h,t))br=0;
+   this.breakGuard(t,br);
    if(t.key==='boss'&&!t.phase2&&ratio(t)<=this.cfg.overdrive/100){
     t.phase2=true;t.spd=round(t.spd*1.18);this.note('boss','집행자 폭주 · 속도 +18%, 공격 +16%');this.event('rage',{a:t})
    }
